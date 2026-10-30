@@ -10,6 +10,7 @@ import 'package:ecoruta/data/services/notificaciones_service.dart';
 import 'package:ecoruta/data/services/reloj.dart';
 import 'package:ecoruta/data/services/reporte_service.dart';
 import 'package:ecoruta/data/services/tareas_service.dart';
+import 'package:ecoruta/data/services/ubicacion_service.dart';
 import 'package:ecoruta/domain/models/punto.dart';
 import 'package:ecoruta/domain/models/reporte.dart';
 import 'package:ecoruta/plataforma/capacidades.dart';
@@ -423,4 +424,42 @@ class PoliticasFalsas implements Politicas {
 
   @override
   final String avisoDeNoEmergencia;
+}
+
+// ---------------------------------------------------------------------
+// Ubicación
+// ---------------------------------------------------------------------
+
+/// Devuelve el resultado que la prueba le indique.
+///
+/// Con el servicio de verdad no se podría probar ninguno de los casos
+/// malos: harían falta un teléfono con el GPS apagado, otro con el
+/// permiso negado para siempre y un tercero bajo techo. Acá es un campo.
+class UbicacionFalsa implements ServicioDeUbicacion {
+  UbicacionFalsa({
+    this.resultado = const UbicacionObtenida(
+      latitud: UbicacionSimulada.latitudSimulada,
+      longitud: UbicacionSimulada.longitudSimulada,
+    ),
+  });
+
+  /// Qué va a contestar. La prueba lo cambia antes de pedir.
+  ResultadoDeUbicacion resultado;
+
+  /// Cuántas veces se le pidió la ubicación.
+  int pedidos = 0;
+
+  /// Cuántas veces se mandó al vecino a los ajustes del sistema.
+  int aperturasDeAjustes = 0;
+
+  @override
+  Future<ResultadoDeUbicacion> ubicacionActual({
+    Duration limite = limiteDeEspera,
+  }) async {
+    pedidos++;
+    return resultado;
+  }
+
+  @override
+  Future<void> abrirAjustesDelSistema() async => aperturasDeAjustes++;
 }
