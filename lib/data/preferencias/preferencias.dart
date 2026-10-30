@@ -53,8 +53,15 @@ class Preferencias {
   /// `getBool` devuelve `bool?`: `null` significa "nunca se guardó". El
   /// valor por defecto se decide acá, en un solo lugar, y no repetido en
   /// cada pantalla.
+  ///
+  /// Arranca APAGADO a propósito. Si arrancara encendido, el vecino que
+  /// entra a Ajustes vería el interruptor en verde sin que nunca le
+  /// hayamos pedido el permiso al sistema: la pantalla le estaría
+  /// diciendo que los avisos funcionan cuando en realidad no llega
+  /// ninguno. Apagado, el interruptor dice la verdad, y encenderlo es el
+  /// gesto que dispara el pedido de permiso.
   Future<bool> avisosActivados() async =>
-      await _prefs.getBool(claveAvisos) ?? true;
+      await _prefs.getBool(claveAvisos) ?? false;
 
   Future<void> guardarAvisos(bool activados) =>
       _prefs.setBool(claveAvisos, activados);

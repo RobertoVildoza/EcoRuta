@@ -7,9 +7,9 @@ import '../../../data/repositories/reporte_repository.dart';
 import '../../../domain/eventos.dart';
 import '../../../domain/models/punto.dart';
 import '../../../domain/models/reporte.dart';
-import '../../core/area_mapa.dart';
 import '../../core/estado_carga.dart';
 import '../../core/formato.dart';
+import '../../core/mendoza.dart';
 
 /// Qué se está mirando en el mapa. Vigentes y programados nunca se
 /// muestran juntos: es un pedido explícito del municipio.

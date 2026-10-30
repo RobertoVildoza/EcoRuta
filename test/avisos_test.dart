@@ -45,6 +45,9 @@ void main() {
       final avisos = NotificacionesFalsas();
       await avisos.pedirPermiso();
       final preferencias = preferenciasEnMemoria();
+      // Explícito: los avisos arrancan apagados, así que para probar que
+      // avisa hay que decir primero que el vecino los pidió.
+      await preferencias.guardarAvisos(true);
 
       final vm = ReportesViewModel(
         repositorio: RepositorioFalso(
@@ -82,6 +85,32 @@ void main() {
         ),
         notificaciones: avisos,
         preferencias: preferencias,
+        demoraDeEnvio: Duration.zero,
+      );
+      await vm.cargar();
+      await vm.agregar(reporteDePrueba(id: 'a'));
+
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(avisos.mostrados, isEmpty);
+
+      vm.dispose();
+    });
+
+    test('recién instalada no avisa hasta que el vecino lo pida', () async {
+      // El mismo caso que el anterior pero sin que nadie haya tocado
+      // nada: la preferencia nunca se guardó. Aunque el sistema nos haya
+      // dado el permiso, el aviso no sale.
+      final avisos = NotificacionesFalsas();
+      await avisos.pedirPermiso();
+
+      final vm = ReportesViewModel(
+        repositorio: RepositorioFalso(
+          reportes: [],
+          estadosASeguir: const [EstadoReporte.derivado],
+        ),
+        notificaciones: avisos,
+        preferencias: preferenciasEnMemoria(),
         demoraDeEnvio: Duration.zero,
       );
       await vm.cargar();
@@ -135,8 +164,12 @@ void main() {
 
     test('al apagarlos no pide nada', () async {
       final avisos = NotificacionesFalsas();
+      final preferencias = preferenciasEnMemoria();
+      // Arrancamos de encendido: si no, apagar no cambiaría nada y la
+      // prueba pasaría sola.
+      await preferencias.guardarAvisos(true);
       final vm = AjustesViewModel(
-        preferencias: preferenciasEnMemoria(),
+        preferencias: preferencias,
         notificaciones: avisos,
         tareas: TareasFalsas(),
       );
@@ -178,7 +211,7 @@ void main() {
         tareas: TareasFalsas(),
       );
       await primeraVez.cargar();
-      await primeraVez.cambiarAvisos(false);
+      await primeraVez.cambiarAvisos(true);
       primeraVez.dispose();
 
       final segundaVez = AjustesViewModel(
@@ -188,7 +221,9 @@ void main() {
       );
       await segundaVez.cargar();
 
-      expect(segundaVez.avisosActivados, isFalse);
+      // El valor por defecto es `false`, así que un `true` acá solo
+      // puede venir de lo que se guardó la primera vez.
+      expect(segundaVez.avisosActivados, isTrue);
 
       segundaVez.dispose();
     });

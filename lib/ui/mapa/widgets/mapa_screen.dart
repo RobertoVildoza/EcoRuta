@@ -10,7 +10,7 @@ import '../../core/tema.dart';
 import '../../nuevo_reporte/widgets/nuevo_reporte_screen.dart';
 import '../../reportes/view_models/reportes_viewmodel.dart';
 import '../view_models/mapa_viewmodel.dart';
-import 'mapa_simulado.dart';
+import 'mapa_real.dart';
 
 /// La pestaña del mapa.
 ///
@@ -192,7 +192,7 @@ class MapaScreen extends StatelessWidget {
           child: _Antiguedad(viewModel: viewModel),
         ),
         Expanded(
-          child: MapaSimulado(
+          child: MapaReal(
             puntos: viewModel.puntosVisibles,
             onTapPunto: (punto) => _verPunto(context, punto),
           ),

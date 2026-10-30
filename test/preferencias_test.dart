@@ -15,7 +15,10 @@ void main() {
 
     // getBool devuelve null cuando la clave no existe: el valor por
     // defecto lo decide nuestro código, en un solo lugar.
-    expect(await preferencias.avisosActivados(), isTrue);
+    //
+    // Los avisos arrancan apagados: mostrarlos encendidos sin haberle
+    // pedido el permiso al sistema sería mentirle al vecino.
+    expect(await preferencias.avisosActivados(), isFalse);
     expect(await preferencias.bienvenidaVista(), isFalse);
   });
 
@@ -56,23 +59,26 @@ void main() {
 
   test('borrar el borrador no toca las otras preferencias', () async {
     final preferencias = preferenciasEnMemoria();
-    await preferencias.guardarAvisos(false);
+    await preferencias.guardarAvisos(true);
     await preferencias.guardarBorrador(const Borrador(direccion: 'Mitre 450'));
 
     await preferencias.borrarBorrador();
 
     expect((await preferencias.leerBorrador()).estaVacio, isTrue);
-    expect(await preferencias.avisosActivados(), isFalse);
+    // Guardamos `true` justamente porque el valor por defecto es
+    // `false`: si borrarBorrador tocara esta clave, la prueba lo vería.
+    expect(await preferencias.avisosActivados(), isTrue);
   });
 
   test('borrarTodo deja la app como recién instalada', () async {
     final preferencias = preferenciasEnMemoria();
-    await preferencias.guardarAvisos(false);
+    await preferencias.guardarAvisos(true);
     await preferencias.marcarBienvenidaVista();
 
     await preferencias.borrarTodo();
 
-    expect(await preferencias.avisosActivados(), isTrue);
+    // Vuelven los valores por defecto: apagado y bienvenida sin ver.
+    expect(await preferencias.avisosActivados(), isFalse);
     expect(await preferencias.bienvenidaVista(), isFalse);
   });
 }

@@ -29,7 +29,10 @@ class AjustesViewModel extends ChangeNotifier {
   final ServicioDeNotificaciones _notificaciones;
   final ServicioDeTareas _tareas;
 
-  bool _avisosActivados = true;
+  // Apagado hasta que `cargar()` lea la preferencia guardada. Si el
+  // valor inicial fuera `true`, el interruptor se vería un instante en
+  // verde antes de corregirse solo.
+  bool _avisosActivados = false;
   bool get avisosActivados => _avisosActivados;
 
   /// Si el sistema nos dio permiso para mostrar avisos.

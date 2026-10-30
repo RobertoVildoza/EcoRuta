@@ -1,6 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- El mapa descarga sus imagenes de OpenStreetMap. En compilacion
+         de depuracion Flutter agrega este permiso solo; en una version
+         de release no lo agrega, y sin el el mapa se veria en blanco
+         justo el dia que armemos el APK para mostrar. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="ecoruta"
+        android:label="EcoRuta"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

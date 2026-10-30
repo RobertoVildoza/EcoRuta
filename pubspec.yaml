@@ -35,6 +35,8 @@ dependencies:
   # Avisa si el dispositivo está conectado a una red. OJO: dice si hay
   # red, no si esa red llega a internet.
   connectivity_plus: ^6.1.0
+  flutter_map: ^8.3.2
+  latlong2: ^0.10.1
 
 dev_dependencies:
   flutter_test:
