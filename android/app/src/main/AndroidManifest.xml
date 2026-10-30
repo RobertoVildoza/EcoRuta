@@ -4,6 +4,12 @@
          de release no lo agrega, y sin el el mapa se veria en blanco
          justo el dia que armemos el APK para mostrar. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Las dos, y no solo la precisa. Desde Android 12 el vecino puede
+         elegir darnos la ubicacion aproximada en lugar de la exacta, y
+         si no declaramos COARSE el sistema ni siquiera le ofrece esa
+         opcion: le quedaria elegir entre la precisa o nada. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <application
         android:label="EcoRuta"
         android:name="${applicationName}"

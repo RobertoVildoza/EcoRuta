@@ -1,4 +1,7 @@
 import 'package:ecoruta/data/services/ubicacion_service.dart';
+import 'package:ecoruta/domain/eventos.dart';
+import 'package:ecoruta/ui/core/mendoza.dart';
+import 'package:ecoruta/ui/mapa/view_models/mapa_viewmodel.dart';
 import 'package:ecoruta/ui/nuevo_reporte/view_models/nuevo_reporte_viewmodel.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,16 +16,11 @@ import 'fakes.dart';
 
 void main() {
   group('NuevoReporteViewModel y la ubicación', () {
-    test('sin servicio enchufado, la pantalla no ofrece el botón', () {
-      final vm = NuevoReporteViewModel();
-
-      // Es el estado de hoy: el plugin todavía no está. Mejor no
-      // mostrar el botón que mostrarlo y que no haga nada.
-      expect(vm.puedeUbicar, isFalse);
-      expect(vm.hayUbicacion, isFalse);
-
-      vm.dispose();
-    });
+    // Desde que el valor por defecto es UbicacionConGeolocator, ninguna
+    // prueba puede construir el ViewModel sin pasarle un falso y después
+    // llamar a `ubicarme`: en `flutter test` no hay teléfono del otro
+    // lado y el plugin lanzaría MissingPluginException. Todas las de
+    // acá abajo pasan el suyo.
 
     test('cuando sale bien, se queda con las coordenadas', () async {
       final ubicacion = UbicacionFalsa();
@@ -53,6 +51,69 @@ void main() {
       vm.dispose();
     });
 
+    test('tomar la ubicación alcanza para poder enviar', () async {
+      final vm = NuevoReporteViewModel(ubicacion: UbicacionFalsa());
+      vm.elegirTipo('Pozo o bache');
+
+      // Sin dirección y sin ubicación, el formulario no deja pasar.
+      expect(vm.validar(''), isNotNull);
+
+      await vm.ubicarme();
+
+      // Con la ubicación tomada, sí: pedirle además que escriba la
+      // dirección sería pedirle dos veces lo mismo.
+      expect(vm.validar(''), isNull);
+
+      vm.dispose();
+    });
+
+    test('la coordenada se escribe con seis decimales', () async {
+      final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(
+          resultado: const UbicacionObtenida(latitud: -32.89, longitud: -68.8),
+        ),
+      );
+
+      expect(vm.ubicacionComoTexto, isNull);
+      await vm.ubicarme();
+
+      expect(vm.ubicacionComoTexto, '-32.890000, -68.800000');
+
+      vm.dispose();
+    });
+
+    test('sin dirección escrita, la coordenada queda de dirección', () async {
+      final vm = NuevoReporteViewModel(ubicacion: UbicacionFalsa());
+      vm.elegirTipo('Pozo o bache');
+      await vm.ubicarme();
+
+      final reporte = vm.crearReporte(direccion: '', comentario: '');
+
+      // El reporte nunca sale sin un dónde: si no hay calle escrita, va
+      // la coordenada, que para la cuadrilla hasta es más exacta.
+      expect(reporte.direccion, vm.ubicacionComoTexto);
+
+      vm.dispose();
+    });
+
+    test('lo que escribió el vecino le gana a la coordenada', () async {
+      final vm = NuevoReporteViewModel(ubicacion: UbicacionFalsa());
+      vm.elegirTipo('Pozo o bache');
+      await vm.ubicarme();
+
+      final reporte = vm.crearReporte(
+        direccion: 'Mitre 450, frente a la plaza',
+        comentario: '',
+      );
+
+      // La referencia que da una persona vale más que los números, y
+      // la coordenada igual viaja aparte en el reporte.
+      expect(reporte.direccion, 'Mitre 450, frente a la plaza');
+      expect(reporte.tieneUbicacion, isTrue);
+
+      vm.dispose();
+    });
+
     test('sin ubicación el reporte se arma igual', () {
       final vm = NuevoReporteViewModel(ubicacion: UbicacionFalsa());
       vm.elegirTipo('Pozo o bache');
@@ -72,6 +133,7 @@ void main() {
         PermisoNegado(),
         PermisoNegadoParaSiempre(),
         UbicacionTardoDemasiado(),
+        NoSePudoUbicar(),
       ];
       final mensajes = <String>{};
 
@@ -91,28 +153,79 @@ void main() {
         vm.dispose();
       }
 
-      // Cuatro problemas distintos, cuatro mensajes distintos. Si dos
+      // Cinco problemas distintos, cinco mensajes distintos. Si dos
       // dijeran lo mismo, el vecino no sabría cuál de los dos arreglar:
       // prender el GPS y habilitar el permiso son cosas diferentes.
-      expect(mensajes.length, 4);
+      expect(mensajes.length, 5);
     });
 
-    test('el "no" definitivo es el único que manda a los ajustes', () async {
-      final ubicacion = UbicacionFalsa(resultado: const PermisoNegado());
+    test('solo el "no" definitivo ofrece los ajustes', () async {
+      for (final ResultadoDeUbicacion caso in const [
+        GpsApagado(),
+        PermisoNegado(),
+        UbicacionTardoDemasiado(),
+        NoSePudoUbicar(),
+      ]) {
+        final vm = NuevoReporteViewModel(
+          ubicacion: UbicacionFalsa(resultado: caso),
+        );
+        await vm.ubicarme();
+
+        // En estos tres, volver a tocar el botón puede funcionar.
+        // Mandarlo a los ajustes sería hacerlo dar una vuelta al pedo.
+        expect(vm.necesitaAjustes, isFalse, reason: '$caso');
+        vm.dispose();
+      }
+
+      final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(resultado: const PermisoNegadoParaSiempre()),
+      );
+      await vm.ubicarme();
+
+      // Acá sí: Android ya no vuelve a mostrar el cuadro, así que la
+      // app no puede hacer nada más que señalarle dónde habilitarlo.
+      expect(vm.necesitaAjustes, isTrue);
+
+      vm.dispose();
+    });
+
+    test('abrirAjustesDeUbicacion se lo pide al servicio', () async {
+      final ubicacion = UbicacionFalsa(
+        resultado: const PermisoNegadoParaSiempre(),
+      );
       final vm = NuevoReporteViewModel(ubicacion: ubicacion);
 
       await vm.ubicarme();
       expect(ubicacion.aperturasDeAjustes, 0);
 
-      // La pantalla decide ofrecerlo mirando el resultado; el ViewModel
-      // solo sabe cómo abrirlos.
       await vm.abrirAjustesDeUbicacion();
       expect(ubicacion.aperturasDeAjustes, 1);
 
       vm.dispose();
     });
 
-    test('olvidarUbicacion la borra y limpia el mensaje', () async {
+    test('un intento nuevo limpia lo que dejó el anterior', () async {
+      final ubicacion = UbicacionFalsa(
+        resultado: const PermisoNegadoParaSiempre(),
+      );
+      final vm = NuevoReporteViewModel(ubicacion: ubicacion);
+      await vm.ubicarme();
+      expect(vm.necesitaAjustes, isTrue);
+
+      // El vecino fue a los ajustes, lo habilitó y volvió.
+      ubicacion.resultado = const UbicacionObtenida(
+        latitud: -32.89,
+        longitud: -68.84,
+      );
+      await vm.ubicarme();
+
+      expect(vm.hayUbicacion, isTrue);
+      expect(vm.necesitaAjustes, isFalse);
+
+      vm.dispose();
+    });
+
+    test('olvidarUbicacion borra todo lo de la ubicación', () async {
       final vm = NuevoReporteViewModel(ubicacion: UbicacionFalsa());
       await vm.ubicarme();
       expect(vm.hayUbicacion, isTrue);
@@ -121,6 +234,7 @@ void main() {
 
       expect(vm.hayUbicacion, isFalse);
       expect(vm.mensajeDeUbicacion, isNull);
+      expect(vm.necesitaAjustes, isFalse);
 
       vm.dispose();
     });
@@ -148,6 +262,48 @@ void main() {
       // Sin la guarda de `_avisar`, el aviso de "terminé" le pegaría a
       // un ChangeNotifier ya descartado y lanzaría una excepción.
       await expectLater(futuro, completes);
+    });
+  });
+
+  group('El punto que aparece en el mapa', () {
+    test('cae donde dice el reporte cuando trae ubicación', () async {
+      final bus = BusDeEventos();
+      final mapa = MapaViewModel(repositorio: RepositorioFalso(), bus: bus);
+      await mapa.cargar();
+
+      bus.publicar(
+        ReporteCreado(reporteDePrueba(latitud: -32.9015, longitud: -68.8702)),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      // Este es el pago de todo lo anterior: el vecino toca "usar mi
+      // ubicación" y el pin aparece donde está parado, no en cualquier
+      // lado.
+      final agregado = mapa.puntosVisibles.last;
+      expect(agregado.latitud, -32.9015);
+      expect(agregado.longitud, -68.8702);
+
+      mapa.dispose();
+      await bus.cerrar();
+    });
+
+    test('sin ubicación cae cerca del centro', () async {
+      final bus = BusDeEventos();
+      final mapa = MapaViewModel(repositorio: RepositorioFalso(), bus: bus);
+      await mapa.cargar();
+
+      bus.publicar(ReporteCreado(reporteDePrueba()));
+      await Future<void>.delayed(Duration.zero);
+
+      // Es mentira, pero una dirección escrita a mano no se puede
+      // convertir en coordenada sin geocodificación. Dejar el reporte
+      // afuera del mapa sería peor que ponerlo cerca.
+      final agregado = mapa.puntosVisibles.last;
+      expect(agregado.latitud, closeTo(latitudCentroMendoza, 0.02));
+      expect(agregado.longitud, closeTo(longitudCentroMendoza, 0.02));
+
+      mapa.dispose();
+      await bus.cerrar();
     });
   });
 

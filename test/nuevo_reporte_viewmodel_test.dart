@@ -17,11 +17,15 @@ void main() {
       expect(vm.hayTipoElegido, isFalse);
     });
 
-    test('con tipo pero sin dirección, pide la ubicación', () {
+    test('con tipo pero sin dirección ni ubicación, pide el dónde', () {
       final vm = NuevoReporteViewModel();
       vm.elegirTipo(tipoAccidente);
 
-      expect(vm.validar('   '), 'Indicá dónde está el problema.');
+      // Solo que haya error, no el texto exacto: afirmar la redacción
+      // hace que la prueba se rompa cada vez que se mejora el mensaje,
+      // sin que la regla haya cambiado. El caso de "con la ubicación
+      // tomada alcanza" está en ubicacion_test.dart.
+      expect(vm.validar('   '), isNotNull);
     });
 
     test('con tipo y dirección, no hay error', () {

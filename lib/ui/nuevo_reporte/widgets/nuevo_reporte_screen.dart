@@ -126,6 +126,37 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
     );
   }
 
+  /// Busca la ubicación y, si la encuentra, completa el campo vacío.
+  ///
+  /// Escribe la coordenada y no una calle porque convertir una en otra
+  /// necesita geocodificación inversa, que no tenemos. Si el vecino ya
+  /// había escrito algo, no se lo pisamos: lo que él sabe del lugar
+  /// vale más que un par de números.
+  Future<void> _ubicarme() async {
+    await _viewModel.ubicarme();
+
+    // Después de un await, verificar que la pantalla siga abierta.
+    if (!mounted) return;
+
+    final String? coordenada = _viewModel.ubicacionComoTexto;
+    if (coordenada != null && _direccion.text.trim().isEmpty) {
+      _direccion.text = coordenada;
+    }
+  }
+
+  /// Tira la ubicación y, si el campo tenía la coordenada que pusimos
+  /// nosotros, también la saca. Lo que haya escrito el vecino se queda.
+  void _quitarUbicacion() {
+    if (_direccion.text == _viewModel.ubicacionComoTexto) {
+      _direccion.clear();
+    }
+    _viewModel.olvidarUbicacion();
+  }
+
+  void _abrirAjustes() {
+    unawaited(_viewModel.abrirAjustesDeUbicacion());
+  }
+
   Future<void> _enviar() async {
     final String? error = _viewModel.validar(_direccion.text);
     if (error != null) {
@@ -197,8 +228,18 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Ubicación (calle y altura)',
                     hintText: 'Ej.: Av. San Martín 1240',
-                    helperText: 'Con el GPS se va a completar sola',
+                    helperText: 'Escribila, o tomala del GPS acá abajo',
                   ),
+                ),
+                const SizedBox(height: 10),
+                _BloqueDeUbicacion(
+                  viewModel: _viewModel,
+                  // El ViewModel avisa al empezar y al terminar, así que
+                  // la pantalla se redibuja sola: no hay nada que
+                  // esperar acá, y `unawaited` lo deja escrito.
+                  onUbicarme: () => unawaited(_ubicarme()),
+                  onQuitar: _quitarUbicacion,
+                  onAbrirAjustes: _abrirAjustes,
                 ),
                 const SizedBox(height: 16),
                 TextField(
@@ -289,6 +330,90 @@ class _AvisoEmergencia extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// El botón de ubicación y lo que haya pasado con ella.
+///
+/// Tres estados y uno solo visible a la vez: buscando, con la ubicación
+/// ya tomada, o sin ella. El texto del mensaje lo arma el ViewModel y
+/// esta pantalla solo lo muestra: decidir qué decirle al vecino cuando
+/// algo sale mal es una regla, y las reglas no viven en la vista.
+class _BloqueDeUbicacion extends StatelessWidget {
+  const _BloqueDeUbicacion({
+    required this.viewModel,
+    required this.onUbicarme,
+    required this.onQuitar,
+    required this.onAbrirAjustes,
+  });
+
+  final NuevoReporteViewModel viewModel;
+  final VoidCallback onUbicarme;
+  final VoidCallback onQuitar;
+  final VoidCallback onAbrirAjustes;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (viewModel.hayUbicacion)
+          Row(
+            children: [
+              const Icon(Icons.my_location, size: 18, color: verde),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Tomamos tu ubicación',
+                  style: TextStyle(color: verde, fontWeight: FontWeight.w600),
+                ),
+              ),
+              // Que se pueda quitar importa: el vecino puede estar
+              // cargando desde su casa algo que vio en otro lado.
+              TextButton(onPressed: onQuitar, child: const Text('Quitar')),
+            ],
+          )
+        else
+          OutlinedButton.icon(
+            // Deshabilitado mientras busca: tocarlo dos veces no lo
+            // apura, solo pide dos ubicaciones.
+            onPressed: viewModel.buscandoUbicacion ? null : onUbicarme,
+            icon: viewModel.buscandoUbicacion
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.my_location),
+            label: Text(
+              viewModel.buscandoUbicacion
+                  ? 'Buscando dónde estás…'
+                  : 'Usar mi ubicación',
+            ),
+          ),
+        if (viewModel.mensajeDeUbicacion != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            viewModel.mensajeDeUbicacion!,
+            style: TextStyle(
+              fontSize: 12,
+              color: viewModel.hayUbicacion ? gris : rojo,
+            ),
+          ),
+        ],
+        // Solo cuando ya no se puede volver a preguntar. En los otros
+        // casos tocar el botón de nuevo puede funcionar, y mandarlo a
+        // los ajustes sería hacerlo dar una vuelta al pedo.
+        if (viewModel.necesitaAjustes) ...[
+          const SizedBox(height: 4),
+          TextButton.icon(
+            onPressed: onAbrirAjustes,
+            icon: const Icon(Icons.settings_outlined, size: 16),
+            label: const Text('Abrir los ajustes del teléfono'),
+          ),
+        ],
+      ],
     );
   }
 }

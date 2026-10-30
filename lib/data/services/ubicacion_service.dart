@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart';
 
 // UBICACIÓN
 //
@@ -10,7 +13,7 @@ import 'package:flutter/foundation.dart';
 //
 // Igual que con las notificaciones y la conectividad, el ViewModel
 // depende de la clase abstracta y no del plugin. Eso es lo que permite
-// probar los cuatro casos malos sin conseguir cuatro teléfonos.
+// probar los casos malos sin conseguir cinco teléfonos distintos.
 
 /// Cuánto esperamos antes de rendirnos.
 ///
@@ -68,6 +71,22 @@ class UbicacionTardoDemasiado extends ResultadoDeUbicacion {
   const UbicacionTardoDemasiado();
 }
 
+/// Falló por algo que no previmos.
+///
+/// Este caso existe porque del otro lado hay código que no es nuestro:
+/// un plugin que habla con el sistema operativo puede fallar por
+/// motivos que no están en la lista de arriba. Sin este caso habría que
+/// mentir y devolver uno de los otros, y el vecino leería un mensaje
+/// que no tiene nada que ver con lo que le pasó.
+///
+/// El [detalle] no se le muestra a nadie: queda para la consola, que es
+/// donde sirve cuando hay que averiguar qué pasó.
+class NoSePudoUbicar extends ResultadoDeUbicacion {
+  const NoSePudoUbicar({this.detalle = ''});
+
+  final String detalle;
+}
+
 abstract class ServicioDeUbicacion {
   /// Pide la ubicación actual, esperando como mucho [limite].
   ///
@@ -83,12 +102,83 @@ abstract class ServicioDeUbicacion {
   Future<void> abrirAjustesDelSistema();
 }
 
+/// La implementación de verdad, con el GPS del teléfono.
+///
+/// Todo el método es la traducción de lo que dice el plugin a los seis
+/// casos de arriba. Esa traducción vive acá y en ningún otro lado: ni
+/// el ViewModel ni la pantalla saben que existe `LocationPermission`.
+class UbicacionConGeolocator implements ServicioDeUbicacion {
+  const UbicacionConGeolocator();
+
+  @override
+  Future<ResultadoDeUbicacion> ubicacionActual({
+    Duration limite = limiteDeEspera,
+  }) async {
+    // 1. ¿Está prendida la ubicación del teléfono? Se pregunta primero
+    //    porque con el GPS apagado pedir el permiso no sirve de nada:
+    //    el vecino diría que sí y después igual no habría posición.
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      return const GpsApagado();
+    }
+
+    // 2. ¿Tenemos permiso? Si nunca se preguntó, se pregunta ahora.
+    //    Este es el momento en contexto: el vecino acaba de tocar un
+    //    botón que dice "usar mi ubicación", así que entiende para qué.
+    LocationPermission permiso = await Geolocator.checkPermission();
+    if (permiso == LocationPermission.denied) {
+      permiso = await Geolocator.requestPermission();
+    }
+
+    if (permiso == LocationPermission.deniedForever) {
+      return const PermisoNegadoParaSiempre();
+    }
+    // Se pregunta por lo que SÍ sirve en lugar de listar lo que no: si
+    // el plugin agrega mañana un estado nuevo, cae del lado seguro.
+    if (permiso != LocationPermission.whileInUse &&
+        permiso != LocationPermission.always) {
+      return const PermisoNegado();
+    }
+
+    // 3. Pedir la posición, con el límite adentro del try. El plugin
+    //    avisa que se pasó del tiempo lanzando TimeoutException, así
+    //    que si el try no lo envolviera, la excepción se escaparía.
+    try {
+      final Position posicion = await Geolocator.getCurrentPosition(
+        locationSettings: LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: limite,
+        ),
+      );
+      return UbicacionObtenida(
+        latitud: posicion.latitude,
+        longitud: posicion.longitude,
+      );
+    } on TimeoutException {
+      return const UbicacionTardoDemasiado();
+    } on LocationServiceDisabledException {
+      // El vecino apagó la ubicación entre el paso 1 y este.
+      return const GpsApagado();
+    } on PermissionDeniedException {
+      return const PermisoNegado();
+    } catch (error) {
+      debugPrint('[ubicacion] falló: $error');
+      return NoSePudoUbicar(detalle: error.toString());
+    }
+  }
+
+  @override
+  Future<void> abrirAjustesDelSistema() async {
+    // Los ajustes DE LA APP, no los del teléfono: ahí está el permiso
+    // de ubicación de EcoRuta, que es lo que el vecino tiene que tocar.
+    await Geolocator.openAppSettings();
+  }
+}
+
 /// Implementación simulada: devuelve siempre una esquina del microcentro.
 ///
-/// Permite terminar y probar la pantalla sin el plugin instalado, igual
-/// que hicimos con las notificaciones y con las tareas en segundo plano.
-/// Cuando entre `geolocator`, se agrega la implementación de verdad al
-/// lado de esta y se cambia la línea de main.dart que elige cuál usar.
+/// Sirve para probar la pantalla en la web o en una computadora, donde
+/// no hay GPS, y quedó como referencia de lo que el servicio verdadero
+/// tiene que cumplir.
 class UbicacionSimulada implements ServicioDeUbicacion {
   const UbicacionSimulada();
 

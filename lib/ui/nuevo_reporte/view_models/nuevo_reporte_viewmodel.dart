@@ -14,31 +14,36 @@ import '../../../plataforma/politicas.dart';
 // Reporte. El texto de los campos se queda en la vista: es estado de
 // interfaz puro y no le importa a nadie más.
 //
-// Recibe sus dependencias por constructor, con el valor verdadero como
-// valor por defecto cuando lo tiene. Las que no lo tienen son opcionales
-// y nulas: la pantalla pregunta antes de ofrecer el botón.
+// Recibe sus dependencias por constructor. Las que no tienen ninguna
+// configuración —el discador, las capacidades, las políticas y la
+// ubicación— traen la implementación verdadera como valor por defecto:
+// alcanza para la app, y el parámetro deja la puerta abierta para
+// pasarle una versión falsa en una prueba sin arrastrarla por cinco
+// pantallas desde main.dart. Las que sí tienen configuración, como las
+// preferencias, vienen de afuera.
 //
 // La pantalla no pregunta nunca "¿es Android?": le pregunta a este
-// ViewModel si se puede llamar y si se puede ubicar.
+// ViewModel si se puede llamar, y le pide la ubicación sin saber de
+// dónde sale.
 
 class NuevoReporteViewModel extends ChangeNotifier {
   NuevoReporteViewModel({
     LlamadaService llamadaService = const LlamadaService(),
     Capacidades capacidades = const Capacidades(),
     Politicas politicas = const Politicas(),
+    ServicioDeUbicacion ubicacion = const UbicacionConGeolocator(),
     Preferencias? preferencias,
-    ServicioDeUbicacion? ubicacion,
   }) : _llamadaService = llamadaService,
        _capacidades = capacidades,
        _politicas = politicas,
-       _preferencias = preferencias,
-       _ubicacion = ubicacion;
+       _ubicacion = ubicacion,
+       _preferencias = preferencias;
 
   final LlamadaService _llamadaService;
   final Capacidades _capacidades;
   final Politicas _politicas;
+  final ServicioDeUbicacion _ubicacion;
   final Preferencias? _preferencias;
-  final ServicioDeUbicacion? _ubicacion;
 
   bool _descartado = false;
 
@@ -99,31 +104,46 @@ class NuevoReporteViewModel extends ChangeNotifier {
   /// Qué contarle al vecino de lo último que pasó con la ubicación.
   ///
   /// Null significa "no hay nada que decir": ni se intentó, o ya se
-  /// mostró y se limpió.
+  /// limpió. El texto lo arma el ViewModel y la pantalla solo lo
+  /// muestra; decidir qué decir es una regla, no una decoración.
   String? _mensajeDeUbicacion;
   String? get mensajeDeUbicacion => _mensajeDeUbicacion;
 
-  /// Si esta app puede ofrecer el botón de "usar mi ubicación".
+  /// Si lo único que queda es que el vecino lo habilite a mano.
   ///
-  /// Mientras no haya servicio enchufado, la pantalla no muestra el
-  /// botón en lugar de mostrarlo roto.
-  bool get puedeUbicar => _ubicacion != null;
+  /// Es cierto en un solo caso: el permiso negado para siempre. En los
+  /// otros tres volver a tocar el botón puede funcionar, así que ofrecer
+  /// los ajustes sería mandarlo a dar una vuelta al pedo.
+  bool _necesitaAjustes = false;
+  bool get necesitaAjustes => _necesitaAjustes;
+
+  /// La coordenada escrita, o null si todavía no hay ninguna.
+  ///
+  /// Seis decimales son unos diez centímetros: de sobra para que la
+  /// cuadrilla encuentre el pozo, y corto como para que entre en una
+  /// línea.
+  ///
+  /// Se muestra la coordenada y no una calle porque convertir una en
+  /// otra necesita geocodificación inversa, que es un servicio aparte
+  /// que el municipio todavía no nos dio. La coordenada igual es el
+  /// dato más útil de los dos: con ella se llega al lugar exacto.
+  String? get ubicacionComoTexto {
+    if (!hayUbicacion) return null;
+    return '${_latitud!.toStringAsFixed(6)}, ${_longitud!.toStringAsFixed(6)}';
+  }
 
   /// Le pide la ubicación al teléfono y la guarda para el reporte.
   ///
   /// Devuelve el resultado crudo por si la pantalla quiere hacer algo
-  /// más con un caso puntual —ofrecer abrir los ajustes, por ejemplo—,
-  /// pero deja listo el mensaje para el caso normal, que es mostrarlo
-  /// y nada más.
-  Future<ResultadoDeUbicacion?> ubicarme() async {
-    final ServicioDeUbicacion? servicio = _ubicacion;
-    if (servicio == null) return null;
-
+  /// más con un caso puntual, pero deja listo el mensaje para el caso
+  /// normal, que es mostrarlo y nada más.
+  Future<ResultadoDeUbicacion> ubicarme() async {
     _buscandoUbicacion = true;
     _mensajeDeUbicacion = null;
+    _necesitaAjustes = false;
     _avisar();
 
-    final ResultadoDeUbicacion resultado = await servicio.ubicacionActual();
+    final ResultadoDeUbicacion resultado = await _ubicacion.ubicacionActual();
 
     // El switch es exhaustivo porque ResultadoDeUbicacion es `sealed`:
     // si mañana aparece un caso nuevo, el compilador avisa acá y no se
@@ -148,11 +168,19 @@ class NuevoReporteViewModel extends ChangeNotifier {
         _mensajeDeUbicacion =
             'Bloqueaste la ubicación para EcoRuta. Se vuelve a habilitar '
             'desde los ajustes del teléfono.';
+        _necesitaAjustes = true;
 
       case UbicacionTardoDemasiado():
         _mensajeDeUbicacion =
             'El teléfono tardó demasiado en ubicarte. Probá de nuevo o '
             'escribí la dirección.';
+
+      case NoSePudoUbicar():
+        // El detalle no se muestra: al vecino no le sirve de nada leer
+        // una excepción. Queda en la consola, que es donde sirve.
+        _mensajeDeUbicacion =
+            'No pudimos ubicarte. Probá de nuevo, o escribí la dirección '
+            'a mano.';
     }
 
     _buscandoUbicacion = false;
@@ -161,8 +189,8 @@ class NuevoReporteViewModel extends ChangeNotifier {
   }
 
   /// Abre los ajustes del sistema, para el "no" definitivo.
-  Future<void> abrirAjustesDeUbicacion() async {
-    await _ubicacion?.abrirAjustesDelSistema();
+  Future<void> abrirAjustesDeUbicacion() {
+    return _ubicacion.abrirAjustesDelSistema();
   }
 
   /// Tira la ubicación tomada: el vecino prefiere escribir la dirección.
@@ -170,6 +198,7 @@ class NuevoReporteViewModel extends ChangeNotifier {
     _latitud = null;
     _longitud = null;
     _mensajeDeUbicacion = null;
+    _necesitaAjustes = false;
     _avisar();
   }
 
@@ -225,9 +254,16 @@ class NuevoReporteViewModel extends ChangeNotifier {
   }
 
   /// El mensaje de error del formulario, o `null` si está completo.
+  ///
+  /// Haber tomado la ubicación alcanza: pedirle además que escriba la
+  /// dirección sería pedirle dos veces lo mismo, y encima la segunda
+  /// peor, porque lo que escriba a mano puede estar mal y la coordenada
+  /// no.
   String? validar(String direccion) {
     if (!hayTipoElegido) return 'Elegí qué tipo de problema es.';
-    if (direccion.trim().isEmpty) return 'Indicá dónde está el problema.';
+    if (direccion.trim().isEmpty && !hayUbicacion) {
+      return 'Indicá dónde está el problema, o tomá tu ubicación.';
+    }
     return null;
   }
 
@@ -248,10 +284,16 @@ class NuevoReporteViewModel extends ChangeNotifier {
   }) {
     final String tipoElegido = _tipo!;
 
+    // Si no escribió nada pero tomó la ubicación, la dirección es la
+    // coordenada: el reporte nunca sale sin un dónde.
+    final String donde = direccion.trim().isEmpty
+        ? (ubicacionComoTexto ?? '')
+        : direccion.trim();
+
     return Reporte(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       titulo: tipoElegido,
-      direccion: direccion.trim(),
+      direccion: donde,
       categoria: tipoElegido,
       estado: EstadoReporte.pendiente,
       numero: sinNumero,

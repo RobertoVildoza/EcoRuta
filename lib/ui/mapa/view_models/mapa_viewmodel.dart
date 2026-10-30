@@ -129,10 +129,12 @@ class MapaViewModel extends ChangeNotifier {
 
   /// Dibuja en el mapa el reporte que el vecino acaba de cargar.
   ///
-  /// La posición es un punto al azar cerca del centro porque todavía no
-  /// hay GPS: sin él no hay forma de saber dónde cae una dirección
-  /// escrita a mano. Cuando entre `geolocator`, esto pasa a ser la
-  /// coordenada real del reporte y este método queda de una línea.
+  /// Si el reporte trae coordenada —porque el vecino tocó "usar mi
+  /// ubicación"— el punto va exactamente ahí. Si no la trae, cae en un
+  /// lugar al azar cerca del centro: es mentira, pero una dirección
+  /// escrita a mano no se puede convertir en coordenada sin un servicio
+  /// de geocodificación que todavía no tenemos, y dejar el reporte
+  /// afuera del mapa sería peor.
   void _agregarPuntoDelVecino(Reporte reporte) {
     _puntos = [
       ..._puntos,
@@ -140,8 +142,8 @@ class MapaViewModel extends ChangeNotifier {
         tipo: TipoPunto.vecino,
         titulo: reporte.titulo,
         detalle: 'Lo acabás de reportar · ${reporte.direccion}',
-        latitud: latitudCentroMendoza + _desvio(),
-        longitud: longitudCentroMendoza + _desvio(),
+        latitud: reporte.latitud ?? latitudCentroMendoza + _desvio(),
+        longitud: reporte.longitud ?? longitudCentroMendoza + _desvio(),
       ),
     ];
     _avisar();
