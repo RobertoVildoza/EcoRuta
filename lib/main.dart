@@ -1,0 +1,147 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart';
+
+import 'data/db/base_ecoruta.dart';
+import 'data/db/punto_dao.dart';
+import 'data/db/reporte_dao.dart';
+import 'data/preferencias/preferencias.dart';
+import 'data/repositories/reporte_repository.dart';
+import 'data/repositories/reporte_repository_remoto.dart';
+import 'data/services/conectividad_service.dart';
+import 'data/services/notificaciones_service.dart';
+import 'data/services/reporte_service.dart';
+import 'data/services/tareas_service.dart';
+import 'domain/eventos.dart';
+import 'plataforma/capacidades.dart';
+import 'ui/bienvenida/widgets/bienvenida_screen.dart';
+import 'ui/core/tema.dart';
+import 'ui/principal/widgets/principal_screen.dart';
+
+// El único lugar de la app que sabe cómo está armada.
+//
+// Las piezas se crean de abajo hacia arriba y se le pasan a la
+// siguiente: base de datos → DAO → servicio → repositorio → pantalla.
+// Los ViewModels se crean en PrincipalScreen, que es la pantalla que los
+// usa y la que los descarta cuando se cierra.
+//
+// Si mañana los avisos pasan a ser los de verdad, o los reportes salen
+// de otra API, se cambia una línea de acá y ninguna pantalla se entera.
+
+Future<void> main() async {
+  // Los plugins hablan con la plataforma por un canal que se prepara con
+  // el binding. Si leemos preferencias o abrimos la base antes de
+  // runApp, hay que inicializarlo a mano.
+  WidgetsFlutterBinding.ensureInitialized();
+
+  const Capacidades capacidades = Capacidades();
+
+  // Preferencias: funciona en todas las plataformas.
+  //
+  // SharedPreferencesAsync y no la API con caché: una tarea en segundo
+  // plano corre en otro isolate, cada isolate tendría su propia caché y
+  // la app no se enteraría de lo que escribió la tarea.
+  final Preferencias preferencias = Preferencias(SharedPreferencesAsync());
+
+  // Base de datos: solo donde hay sqflite. En la web no existe, así que
+  // los DAO quedan en null y el repositorio funciona sin guardar nada.
+  // Es una capacidad de la plataforma, y por eso la respuesta sale de
+  // `Capacidades` y no de un `if (kIsWeb)` suelto acá.
+  ReporteDao? reporteDao;
+  PuntoDao? puntoDao;
+  if (capacidades.puedeGuardarEnBase) {
+    final Database base = await abrirBaseEcoRuta(
+      databaseFactory,
+      await rutaDeLaBase(databaseFactory),
+    );
+    reporteDao = ReporteDao(base);
+    puntoDao = PuntoDao(base);
+  }
+
+  // PROBÁ: subí probabilidadDeFallo a 1.0 para ver el estado de error
+  // en las dos pestañas, sin tocar ningún otro archivo.
+  final ReporteService service = ReporteService(probabilidadDeFallo: 0.0);
+
+  final ReporteRepository repositorio = ReporteRepositoryRemoto(
+    service,
+    reporteDao: reporteDao,
+    puntoDao: puntoDao,
+  );
+
+  // Avisos y tareas de fondo. Las dos implementaciones son simuladas:
+  // dejan escrito en la consola lo que harían. El README explica qué
+  // reemplazar para que sean las de verdad; la app no cambia, porque
+  // todo el mundo depende de la clase abstracta y no del plugin.
+  final ServicioDeNotificaciones notificaciones = NotificacionesSimuladas();
+  final ServicioDeTareas tareas = TareasSimuladas();
+
+  final ServicioDeConectividad conectividad = ConectividadConPlus();
+
+  // Un solo bus para toda la app, creado acá e inyectado donde haga
+  // falta. Es un Stream broadcast: lo escuchan varias pantallas.
+  final BusDeEventos bus = BusDeEventos();
+
+  // Si el vecino ya pasó por la bienvenida, entra directo al mapa.
+  final bool bienvenidaVista = await preferencias.bienvenidaVista();
+
+  runApp(
+    EcoRutaApp(
+      repositorio: repositorio,
+      preferencias: preferencias,
+      notificaciones: notificaciones,
+      tareas: tareas,
+      conectividad: conectividad,
+      bus: bus,
+      empezarEnElMapa: bienvenidaVista,
+    ),
+  );
+}
+
+class EcoRutaApp extends StatelessWidget {
+  const EcoRutaApp({
+    super.key,
+    required this.repositorio,
+    required this.preferencias,
+    required this.notificaciones,
+    required this.tareas,
+    required this.conectividad,
+    required this.bus,
+    this.empezarEnElMapa = false,
+  });
+
+  final ReporteRepository repositorio;
+  final Preferencias preferencias;
+  final ServicioDeNotificaciones notificaciones;
+  final ServicioDeTareas tareas;
+  final ServicioDeConectividad conectividad;
+  final BusDeEventos bus;
+
+  /// Si hay que saltear la bienvenida porque el vecino ya la vio.
+  final bool empezarEnElMapa;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'EcoRuta',
+      debugShowCheckedModeBanner: false,
+      theme: temaEcoRuta(),
+      home: empezarEnElMapa
+          ? PrincipalScreen(
+              repositorio: repositorio,
+              preferencias: preferencias,
+              notificaciones: notificaciones,
+              tareas: tareas,
+              conectividad: conectividad,
+              bus: bus,
+            )
+          : BienvenidaScreen(
+              repositorio: repositorio,
+              preferencias: preferencias,
+              notificaciones: notificaciones,
+              tareas: tareas,
+              conectividad: conectividad,
+              bus: bus,
+            ),
+    );
+  }
+}

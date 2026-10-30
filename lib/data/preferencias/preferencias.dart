@@ -1,0 +1,104 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../domain/models/borrador.dart';
+
+// PREFERENCIAS: los valores sueltos y chicos.
+//
+// La regla para decidir dónde va cada dato: ¿es un secreto? Entonces
+// almacenamiento seguro. ¿Son muchos registros con la misma forma que
+// hay que filtrar u ordenar? Entonces la base de datos. ¿Es un valor
+// suelto y chico? Entonces acá.
+//
+// Usamos SharedPreferencesAsync, que NO tiene caché: cada lectura va al
+// almacenamiento. Importa porque una tarea en segundo plano corre en
+// otro isolate y cada isolate tendría su propia caché, así que la app no
+// se enteraría de lo que escribió la tarea.
+//
+// Acepta cinco tipos y nada más: int, double, bool, String y
+// List<String>. Todo lo demás hay que convertirlo.
+
+class Preferencias {
+  Preferencias(this._prefs);
+
+  final SharedPreferencesAsync _prefs;
+
+  // Las claves son constantes. Una clave con un error de tipeo no da
+  // error: simplemente lee null para siempre. Con una constante, el que
+  // avisa es el compilador.
+  static const String claveAvisos = 'avisos_activados';
+  static const String claveBienvenida = 'bienvenida_vista';
+  static const String claveBorradorTipo = 'borrador_tipo';
+  static const String claveBorradorDireccion = 'borrador_direccion';
+  static const String claveBorradorComentario = 'borrador_comentario';
+
+  /// Las claves que son nuestras.
+  ///
+  /// `clear()` a secas borra TODAS las preferencias de la app, incluidas
+  /// las que escriban otros paquetes. Con `allowList` se borran solo
+  /// estas.
+  static const Set<String> clavesPropias = {
+    claveAvisos,
+    claveBienvenida,
+    claveBorradorTipo,
+    claveBorradorDireccion,
+    claveBorradorComentario,
+  };
+
+  // ------------------------------------------------------------------
+  // Avisos
+  // ------------------------------------------------------------------
+
+  /// Si el vecino quiere que le avisemos cuando cambia un reporte.
+  ///
+  /// `getBool` devuelve `bool?`: `null` significa "nunca se guardó". El
+  /// valor por defecto se decide acá, en un solo lugar, y no repetido en
+  /// cada pantalla.
+  Future<bool> avisosActivados() async =>
+      await _prefs.getBool(claveAvisos) ?? true;
+
+  Future<void> guardarAvisos(bool activados) =>
+      _prefs.setBool(claveAvisos, activados);
+
+  // ------------------------------------------------------------------
+  // Bienvenida
+  // ------------------------------------------------------------------
+
+  /// Si el vecino ya pasó por la pantalla de bienvenida.
+  Future<bool> bienvenidaVista() async =>
+      await _prefs.getBool(claveBienvenida) ?? false;
+
+  Future<void> marcarBienvenidaVista() => _prefs.setBool(claveBienvenida, true);
+
+  // ------------------------------------------------------------------
+  // Borrador del formulario
+  // ------------------------------------------------------------------
+
+  /// Lo que el vecino había escrito y no llegó a enviar.
+  ///
+  /// Son tres textos sueltos, no una colección: por eso van acá y no en
+  /// la base.
+  Future<Borrador> leerBorrador() async {
+    return Borrador(
+      tipo: await _prefs.getString(claveBorradorTipo) ?? '',
+      direccion: await _prefs.getString(claveBorradorDireccion) ?? '',
+      comentario: await _prefs.getString(claveBorradorComentario) ?? '',
+    );
+  }
+
+  Future<void> guardarBorrador(Borrador borrador) async {
+    await _prefs.setString(claveBorradorTipo, borrador.tipo);
+    await _prefs.setString(claveBorradorDireccion, borrador.direccion);
+    await _prefs.setString(claveBorradorComentario, borrador.comentario);
+  }
+
+  Future<void> borrarBorrador() async {
+    await _prefs.remove(claveBorradorTipo);
+    await _prefs.remove(claveBorradorDireccion);
+    await _prefs.remove(claveBorradorComentario);
+  }
+
+  // ------------------------------------------------------------------
+
+  /// Borra solo nuestras preferencias y deja las de los demás paquetes.
+  Future<void> borrarTodo() => _prefs.clear(allowList: clavesPropias);
+}

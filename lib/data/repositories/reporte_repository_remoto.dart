@@ -1,0 +1,211 @@
+import 'dart:async'; // por el .wait de los records
+
+import '../../domain/models/punto.dart';
+import '../../domain/models/reporte.dart';
+import '../db/punto_dao.dart';
+import '../db/reporte_dao.dart';
+import '../services/reloj.dart';
+import '../services/reporte_service.dart';
+import 'reporte_repository.dart';
+
+// REPOSITORIO (capa de datos)
+// · Es la fuente de verdad de los reportes y de los puntos del mapa.
+// · Recibe el servicio por constructor: no sabe si es la API del
+//   municipio, un archivo local o una fuente que falla.
+// · Es el único que ve el JSON y las filas de la base: convierte las dos
+//   cosas en objetos de dominio.
+// · Guarda una caché en memoria para no repetir pedidos, y una copia en
+//   la base para que el vecino vea algo cuando abre la app sin señal.
+// · Le pone un límite de espera a cada pedido: sin eso, con mala señal
+//   la pantalla se queda cargando para siempre.
+//
+// Los DAO son opcionales a propósito. En la web no hay sqflite, así que
+// ahí el repositorio corre sin ellos y funciona igual, solo que sin
+// guardar nada. Quién decide eso es `Capacidades`, en main.dart.
+
+class ReporteRepositoryRemoto implements ReporteRepository {
+  ReporteRepositoryRemoto(
+    this._service, {
+    ReporteDao? reporteDao,
+    PuntoDao? puntoDao,
+    Reloj reloj = const RelojDelSistema(),
+  }) : _reporteDao = reporteDao,
+       _puntoDao = puntoDao,
+       _reloj = reloj;
+
+  /// Cuánto esperamos una respuesta antes de darla por perdida.
+  ///
+  /// Si se vence, `timeout` lanza y el ViewModel pasa al estado de error,
+  /// que es lo mismo que hace cuando falla la red. Para el vecino es la
+  /// misma cosa: no llegaron los datos.
+  static const Duration limiteDeEspera = Duration(seconds: 6);
+
+  final ReporteService _service;
+  final ReporteDao? _reporteDao;
+  final PuntoDao? _puntoDao;
+  final Reloj _reloj;
+
+  List<Reporte>? _reportes;
+  List<Punto>? _puntos;
+
+  /// Si esta copia de la app guarda los datos en el teléfono.
+  bool get guardaLocalmente => _reporteDao != null;
+
+  // ------------------------------------------------------------------
+  // Lectura
+  // ------------------------------------------------------------------
+
+  @override
+  Future<List<Reporte>> obtenerReportes() async {
+    final List<Reporte>? enCache = _reportes;
+    if (enCache != null) return List.unmodifiable(enCache);
+
+    // Primero lo que ya está en el teléfono: es instantáneo y funciona
+    // sin señal. Si no hay nada guardado todavía, vamos al servicio.
+    final List<Reporte> guardados =
+        await _reporteDao?.obtenerTodos() ?? const [];
+    if (guardados.isNotEmpty) {
+      _reportes = guardados;
+      return List.unmodifiable(guardados);
+    }
+
+    return List.unmodifiable(await _pedirReportesAlServicio());
+  }
+
+  @override
+  Future<List<Punto>> obtenerPuntos() async {
+    final List<Punto>? enCache = _puntos;
+    if (enCache != null) return List.unmodifiable(enCache);
+
+    final List<Punto> guardados = await _puntoDao?.obtenerTodos() ?? const [];
+    if (guardados.isNotEmpty) {
+      _puntos = guardados;
+      return List.unmodifiable(guardados);
+    }
+
+    return List.unmodifiable(await _pedirPuntosAlServicio());
+  }
+
+  @override
+  Future<void> refrescar() async {
+    _reportes = null;
+    _puntos = null;
+
+    // Los dos pedidos salen juntos, así la espera es la del más lento y
+    // no la suma de los dos. Devuelven tipos distintos (reportes y
+    // puntos), así que acá va `.wait` sobre un record: `Future.wait`
+    // sobre una lista obligaría a tratarlos como un tipo común.
+    //
+    // Van directo al servicio y no a `obtenerReportes`: refrescar es
+    // justamente pedirle al municipio lo último, salteando la copia
+    // local.
+    try {
+      await (_pedirReportesAlServicio(), _pedirPuntosAlServicio()).wait;
+    } catch (_) {
+      // Si alguno falla, las cachés quedan vacías: la próxima lectura lo
+      // vuelve a intentar y es el ViewModel el que muestra el error.
+      return;
+    }
+  }
+
+  /// Le pide los reportes al municipio y actualiza las dos copias.
+  Future<List<Reporte>> _pedirReportesAlServicio() async {
+    final List<Map<String, dynamic>> crudos = await _service
+        .obtenerReportes()
+        .timeout(limiteDeEspera);
+    final List<Reporte> reportes = crudos.map(Reporte.desdeJson).toList();
+    _reportes = reportes;
+    await _reporteDao?.guardarTodos(reportes);
+    return reportes;
+  }
+
+  Future<List<Punto>> _pedirPuntosAlServicio() async {
+    final List<Map<String, dynamic>> crudos = await _service
+        .obtenerPuntos()
+        .timeout(limiteDeEspera);
+    final List<Punto> puntos = crudos.map(Punto.desdeJson).toList();
+    _puntos = puntos;
+    await _puntoDao?.guardarTodos(puntos);
+    return puntos;
+  }
+
+  // ------------------------------------------------------------------
+  // Escritura
+  // ------------------------------------------------------------------
+
+  @override
+  Future<void> agregar(Reporte nuevo) async {
+    final List<Reporte> reportes = await _listaEditable();
+    reportes.insert(0, nuevo);
+    await _reporteDao?.guardar(nuevo);
+  }
+
+  @override
+  Future<void> enviarPendiente(String id) async {
+    final List<Reporte> reportes = await _listaEditable();
+    final int i = reportes.indexWhere((reporte) => reporte.id == id);
+    if (i == -1) return; // lo borraron mientras esperaba señal
+
+    final String numero = await _service
+        .enviarReporte({'id': id})
+        .timeout(limiteDeEspera);
+
+    final Reporte actualizado = reportes[i].copiarCon(
+      estado: EstadoReporte.recibido,
+      numero: numero,
+    );
+    reportes[i] = actualizado;
+    await _reporteDao?.actualizarEstado(actualizado);
+  }
+
+  @override
+  Stream<EstadoReporte> seguirEstado(String id) async* {
+    // `await for` recorre el Stream del servicio como un for recorre una
+    // lista, pero esperando cada dato. Y `yield` emite el estado ya
+    // convertido, después de haberlo guardado.
+    await for (final String nombre in _service.seguirReporte(id)) {
+      final EstadoReporte estado = EstadoReporte.values.byName(nombre);
+      await _guardarEstado(id, estado);
+      yield estado;
+    }
+    // Cuando la función termina, el Stream emite el evento de fin y
+    // quien escuche se entera por `onDone`.
+  }
+
+  /// Deja el estado nuevo en la caché y en la base.
+  Future<void> _guardarEstado(String id, EstadoReporte estado) async {
+    final List<Reporte> reportes = await _listaEditable();
+    final int i = reportes.indexWhere((reporte) => reporte.id == id);
+    if (i == -1) return;
+
+    final Reporte actualizado = reportes[i].copiarCon(
+      estado: estado,
+      // La fecha de resolución se guarda una sola vez, cuando el reporte
+      // pasa a resuelto: es la que alimenta el tiempo promedio de
+      // resolución que pidió la clienta.
+      fechaResolucion: estado == EstadoReporte.resuelto ? _reloj.ahora() : null,
+    );
+    reportes[i] = actualizado;
+    await _reporteDao?.actualizarEstado(actualizado);
+  }
+
+  @override
+  Future<void> borrarTodos() async {
+    final List<Reporte> reportes = await _listaEditable();
+    reportes.clear();
+    await _reporteDao?.borrarTodos();
+  }
+
+  /// La caché, en una versión que sí se puede modificar.
+  ///
+  /// `obtenerReportes` la expone con `List.unmodifiable` para que nadie
+  /// la cambie desde afuera; adentro del repositorio trabajamos con la
+  /// lista real.
+  Future<List<Reporte>> _listaEditable() async {
+    final List<Reporte>? enCache = _reportes;
+    if (enCache != null) return enCache;
+
+    await obtenerReportes();
+    return _reportes ?? <Reporte>[];
+  }
+}

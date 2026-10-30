@@ -1,0 +1,267 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../../../data/preferencias/preferencias.dart';
+import '../../../data/repositories/reporte_repository.dart';
+import '../../../data/services/notificaciones_service.dart';
+import '../../../data/services/reloj.dart';
+import '../../../data/services/tareas_service.dart';
+import '../../../domain/deteccion_de_parecidos.dart';
+import '../../../domain/eventos.dart';
+import '../../../domain/models/punto.dart';
+import '../../../domain/models/reporte.dart';
+import '../../../domain/politica_de_avisos.dart';
+import '../../core/estado_carga.dart';
+
+// VIEWMODEL de "Mis reportes".
+//
+// Importa foundation.dart por ChangeNotifier, no material.dart: no
+// conoce widgets ni BuildContext, así que se puede probar sin levantar
+// una pantalla.
+//
+// Recibe cinco dependencias. El repositorio es obligatorio; las otras
+// cuatro son opcionales y, si faltan, el ViewModel funciona igual sin
+// avisar, sin encargar tareas y sin publicar eventos. Eso es lo que
+// permite que las pruebas de la lista no tengan que armar media app.
+
+class ReportesViewModel extends ChangeNotifier {
+  ReportesViewModel({
+    required ReporteRepository repositorio,
+    ServicioDeNotificaciones? notificaciones,
+    Preferencias? preferencias,
+    ServicioDeTareas? tareas,
+    BusDeEventos? bus,
+    PoliticaDeAvisos politicaDeAvisos = const PoliticaDeAvisos(),
+    DetectorDeParecidos detector = const DetectorDeParecidos(),
+    Reloj reloj = const RelojDelSistema(),
+    this.demoraDeEnvio = const Duration(seconds: 4),
+  }) : _repositorio = repositorio,
+       _detector = detector,
+       _reloj = reloj,
+       _notificaciones = notificaciones,
+       _preferencias = preferencias,
+       _tareas = tareas,
+       _bus = bus,
+       _politicaDeAvisos = politicaDeAvisos;
+
+  /// Cuánto tarda la cola sin conexión en "recuperar señal".
+  ///
+  /// Llega por constructor para que las pruebas puedan ponerla en cero
+  /// en vez de esperar cuatro segundos de verdad.
+  final Duration demoraDeEnvio;
+
+  final ReporteRepository _repositorio;
+  final ServicioDeNotificaciones? _notificaciones;
+  final Preferencias? _preferencias;
+  final ServicioDeTareas? _tareas;
+  final BusDeEventos? _bus;
+  final PoliticaDeAvisos _politicaDeAvisos;
+  final DetectorDeParecidos _detector;
+  final Reloj _reloj;
+
+  EstadoCarga _estado = EstadoCarga.cargando;
+  EstadoCarga get estado => _estado;
+
+  List<Reporte> _reportes = [];
+  List<Reporte> get reportes => List.unmodifiable(_reportes);
+
+  String _idDestacado = '';
+  String get idDestacado => _idDestacado;
+
+  /// Los temporizadores de la cola sin conexión, para poder cancelarlos.
+  final List<Timer> _timers = [];
+
+  /// Las suscripciones al seguimiento de cada reporte.
+  ///
+  /// Toda suscripción que se abre se cancela: si no, el Stream sigue
+  /// emitiendo y avisando a un ViewModel que ya no existe.
+  final List<StreamSubscription<EstadoReporte>> _suscripciones = [];
+
+  // Si la pantalla se cierra mientras esperamos, el ViewModel se
+  // descarta. Avisar después de eso es un error.
+  bool _descartado = false;
+
+  @override
+  void dispose() {
+    _descartado = true;
+    for (final Timer timer in _timers) {
+      timer.cancel(); // si no, el Timer toca un modelo que ya no existe
+    }
+    for (final StreamSubscription<EstadoReporte> s in _suscripciones) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+
+  void _avisar() {
+    if (!_descartado) notifyListeners();
+  }
+
+  // ------------------------------------------------------------------
+  // Lo que la vista lee
+  // ------------------------------------------------------------------
+
+  int get pendientes => _reportes.where((r) => r.estaPendiente).length;
+
+  bool get hayReportes => _reportes.isNotEmpty;
+
+  /// Las categorías sin repetir, en el orden en que aparecen.
+  List<String> get categorias =>
+      _reportes.map((r) => r.categoria).toSet().toList();
+
+  List<Reporte> deCategoria(String categoria) =>
+      _reportes.where((r) => r.categoria == categoria).toList();
+
+  bool estaDestacado(Reporte reporte) => reporte.id == _idDestacado;
+
+  // ------------------------------------------------------------------
+  // Comandos
+  // ------------------------------------------------------------------
+
+  /// Busca si ya hay algo parecido a [nuevo] antes de guardarlo.
+  ///
+  /// Devuelve `null` cuando no hay nada parecido y se puede cargar sin
+  /// más. Quien decide qué hacer con la respuesta es la pantalla: el
+  /// ViewModel no abre diálogos.
+  ///
+  /// Mira dos fuentes: los reportes propios —que están en memoria— y los
+  /// puntos del mapa, que son los que cargaron otros vecinos. Si el
+  /// repositorio falla al traer los puntos, se sigue adelante: no vale
+  /// la pena frenar una carga por esto.
+  Future<Parecido?> buscarParecido(Reporte nuevo) async {
+    List<Punto> puntos = const [];
+    try {
+      puntos = await _repositorio.obtenerPuntos();
+    } catch (_) {
+      // Sin puntos, igual se revisan los reportes propios.
+    }
+
+    return _detector.buscar(
+      nuevo: nuevo,
+      propios: _reportes,
+      puntos: puntos,
+      ahora: _reloj.ahora(),
+    );
+  }
+
+  Future<void> cargar() async {
+    _estado = EstadoCarga.cargando;
+    _avisar(); // la vista muestra el indicador de carga
+    try {
+      _reportes = await _repositorio.obtenerReportes();
+      _estado = EstadoCarga.exito;
+    } catch (_) {
+      _estado = EstadoCarga.error;
+    } finally {
+      _avisar(); // se ejecuta siempre, haya error o no
+    }
+  }
+
+  /// Guarda un reporte nuevo y programa su envío.
+  ///
+  /// Nace pendiente y sin número. Pasan tres cosas más:
+  ///
+  /// 1. Se le encarga al sistema que lo suba cuando haya red, aunque el
+  ///    vecino cierre la app. Esa es la única forma de que un reporte
+  ///    cargado en un subsuelo sin señal llegue al municipio.
+  /// 2. Se avisa al resto de la app con el bus, para que el mapa muestre
+  ///    el punto nuevo.
+  /// 3. A los [demoraDeEnvio] segundos la cola simula que recuperó señal
+  ///    y lo envía.
+  Future<void> agregar(Reporte nuevo) async {
+    await _repositorio.agregar(nuevo);
+    _reportes = await _repositorio.obtenerReportes();
+    _avisar();
+
+    await _tareas?.registrarEnvioDePendientes();
+    _bus?.publicar(ReporteCreado(nuevo));
+
+    _timers.add(Timer(demoraDeEnvio, () => _enviarPendiente(nuevo.id)));
+  }
+
+  Future<void> _enviarPendiente(String id) async {
+    try {
+      await _repositorio.enviarPendiente(id);
+      _reportes = await _repositorio.obtenerReportes();
+    } catch (_) {
+      // Sigue pendiente: la tarea de fondo lo reintenta cuando haya red.
+      return;
+    }
+    _avisar();
+    _seguir(id);
+  }
+
+  /// Se queda escuchando los cambios de estado del reporte [id].
+  ///
+  /// Acá está la diferencia con `cargar()`: eso es un Future, una
+  /// respuesta y se terminó. Esto es un Stream, y la pantalla se va
+  /// actualizando sola cada vez que el municipio mueve el reporte.
+  void _seguir(String id) {
+    final StreamSubscription<EstadoReporte> suscripcion = _repositorio
+        .seguirEstado(id)
+        .listen(
+          (estado) => _alCambiarEstado(id, estado),
+          // Sin onError, un error del Stream queda sin atrapar y en modo
+          // depuración puede cortar la app.
+          onError: (Object _) {},
+        );
+    _suscripciones.add(suscripcion);
+  }
+
+  void _alCambiarEstado(String id, EstadoReporte estado) {
+    final int i = _reportes.indexWhere((reporte) => reporte.id == id);
+    if (i == -1) return; // lo borraron mientras lo seguíamos
+
+    // La lista que entrega el repositorio no se puede modificar, así que
+    // armamos una nueva con el reporte cambiado.
+    final Reporte actualizado = _reportes[i].copiarCon(estado: estado);
+    _reportes = [..._reportes]..[i] = actualizado;
+    _avisar();
+
+    _bus?.publicar(ReporteCambioDeEstado(actualizado));
+
+    // `unawaited` deja explícito que no esperamos el aviso: el callback
+    // de `listen` no puede esperar, y si el aviso tarda no queremos
+    // frenar la pantalla. Sin esto, el analizador marcaría el Future sin
+    // await (regla unawaited_futures).
+    unawaited(_avisarSiCorresponde(actualizado));
+  }
+
+  /// Muestra la notificación, si corresponde mostrarla.
+  ///
+  /// Tres condiciones, y las tres son distintas: que esta copia de la
+  /// app tenga con qué avisar, que la política diga que ese estado
+  /// merece interrumpir, y que el vecino no haya apagado los avisos.
+  Future<void> _avisarSiCorresponde(Reporte reporte) async {
+    final ServicioDeNotificaciones? servicio = _notificaciones;
+    final Preferencias? preferencias = _preferencias;
+    if (servicio == null || preferencias == null) return;
+
+    if (!_politicaDeAvisos.debeAvisar(reporte.estado)) return;
+    if (!await preferencias.avisosActivados()) return;
+
+    // Sin número del municipio no hay nada que avisar todavía.
+    final int? idDeAviso = _politicaDeAvisos.idDeAviso(reporte);
+    if (idDeAviso == null) return;
+
+    await servicio.mostrar(
+      id: idDeAviso,
+      titulo: _politicaDeAvisos.tituloPara(reporte),
+      cuerpo: _politicaDeAvisos.cuerpoPara(reporte),
+      payload: _politicaDeAvisos.payloadPara(reporte),
+    );
+  }
+
+  void alternarDestacado(String id) {
+    _idDestacado = (_idDestacado == id) ? '' : id;
+    _avisar();
+  }
+
+  Future<void> borrarTodo() async {
+    await _repositorio.borrarTodos();
+    _reportes = await _repositorio.obtenerReportes();
+    _idDestacado = '';
+    _avisar();
+  }
+}

@@ -1,0 +1,129 @@
+import 'package:ecoruta/domain/models/reporte.dart';
+import 'package:ecoruta/ui/nuevo_reporte/view_models/nuevo_reporte_viewmodel.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'fakes.dart';
+
+// El ViewModel no conoce widgets ni url_launcher: recibe un discador, las
+// capacidades y las políticas por constructor, así que se prueba entero
+// sin levantar una pantalla y sin tocar el teléfono.
+
+void main() {
+  group('validar', () {
+    test('sin tipo elegido, pide el tipo', () {
+      final vm = NuevoReporteViewModel();
+
+      expect(vm.validar('Av. San Martín 1240'), isNotNull);
+      expect(vm.hayTipoElegido, isFalse);
+    });
+
+    test('con tipo pero sin dirección, pide la ubicación', () {
+      final vm = NuevoReporteViewModel();
+      vm.elegirTipo(tipoAccidente);
+
+      expect(vm.validar('   '), 'Indicá dónde está el problema.');
+    });
+
+    test('con tipo y dirección, no hay error', () {
+      final vm = NuevoReporteViewModel();
+      vm.elegirTipo(tipoAccidente);
+
+      expect(vm.validar('Mitre 100'), isNull);
+    });
+  });
+
+  group('tipo elegido', () {
+    test('elegirTipo avisa a quien escucha', () {
+      final vm = NuevoReporteViewModel();
+      var avisos = 0;
+      vm.addListener(() => avisos++);
+
+      vm.elegirTipo(tipoAccidente);
+
+      expect(avisos, 1);
+      expect(vm.tipo, tipoAccidente);
+    });
+
+    test('esAccidente solo es cierto con el tipo del siniestro', () {
+      final vm = NuevoReporteViewModel();
+
+      vm.elegirTipo('Pozo o bache');
+      expect(vm.esAccidente, isFalse);
+
+      vm.elegirTipo(tipoAccidente);
+      expect(vm.esAccidente, isTrue);
+    });
+  });
+
+  group('llamada al 911', () {
+    test('marca el número que dice la política', () async {
+      final discador = LlamadaFalsa();
+      final vm = NuevoReporteViewModel(llamadaService: discador);
+
+      final bool abrio = await vm.llamarAEmergencias();
+
+      expect(abrio, isTrue);
+      expect(discador.marcados, ['911']);
+    });
+
+    test('si cambia la política, cambia el número marcado', () async {
+      final discador = LlamadaFalsa();
+      final vm = NuevoReporteViewModel(
+        llamadaService: discador,
+        politicas: const PoliticasFalsas(),
+      );
+
+      await vm.llamarAEmergencias();
+
+      expect(vm.numeroDeEmergencias, '112');
+      expect(discador.marcados, ['112']);
+    });
+
+    test('si el sistema no abre el discador, devuelve false', () async {
+      final vm = NuevoReporteViewModel(
+        llamadaService: LlamadaFalsa(abre: false),
+      );
+
+      expect(await vm.llamarAEmergencias(), isFalse);
+    });
+
+    test('donde no se puede llamar, no se ofrece el botón', () {
+      final vm = NuevoReporteViewModel(
+        capacidades: const CapacidadesFalsas(puedeLlamar: false),
+      );
+
+      expect(vm.puedeLlamar, isFalse);
+    });
+  });
+
+  group('crearReporte', () {
+    test('nace pendiente, sin número y sin zona', () {
+      final vm = NuevoReporteViewModel();
+      vm.elegirTipo('Pozo o bache');
+
+      final Reporte nuevo = vm.crearReporte(
+        direccion: '  Mitre 100  ',
+        comentario: '  ocupa medio carril  ',
+      );
+
+      expect(nuevo.estado, EstadoReporte.pendiente);
+      expect(nuevo.numero, sinNumero);
+      expect(nuevo.zona, zonaSinDeterminar);
+      expect(nuevo.categoria, 'Pozo o bache');
+      expect(nuevo.fechaResolucion, isNull);
+    });
+
+    test('recorta los espacios de lo que escribió el vecino', () {
+      final vm = NuevoReporteViewModel();
+      vm.elegirTipo('Pozo o bache');
+
+      final Reporte nuevo = vm.crearReporte(
+        direccion: '  Mitre 100  ',
+        comentario: '  ocupa medio carril  ',
+      );
+
+      expect(nuevo.direccion, 'Mitre 100');
+      expect(nuevo.descripcion, 'ocupa medio carril');
+    });
+  });
+}

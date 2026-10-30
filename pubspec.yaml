@@ -1,0 +1,56 @@
+name: ecoruta
+
+description: >
+  Aplicación ciudadana del Programa EcoRuta. Permite consultar cortes de
+  calle y obras en la vía pública, y reportar incidentes viales al
+  municipio.
+
+publish_to: 'none'
+
+version: 3.0.0+1
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Abrir el discador del teléfono. Lo usa un solo archivo
+  # (data/services/llamada_service.dart): Flutter por sí solo no puede
+  # abrirlo, y el botón del 911 lo necesita.
+  url_launcher: ^6.3.1
+
+  # Preferencias: los valores sueltos y chicos (el interruptor de avisos,
+  # si ya se vio la bienvenida, el borrador del formulario).
+  shared_preferences: ^2.5.0
+
+  # Base de datos local: los reportes y los puntos del mapa, que son
+  # muchos registros con la misma forma y hay que filtrarlos y ordenarlos.
+  sqflite: ^2.4.0
+
+  # Arma la ruta del archivo de la base con el separador de cada sistema.
+  path: ^1.9.0
+
+  # Avisa si el dispositivo está conectado a una red. OJO: dice si hay
+  # red, no si esa red llega a internet.
+  connectivity_plus: ^6.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+  # Permite correr sqflite en la PC, con una base en memoria, para que
+  # las pruebas del DAO no necesiten un emulador.
+  sqflite_common_ffi: ^2.3.0
+
+  # Trae InMemorySharedPreferencesAsync: el almacenamiento en memoria
+  # que reemplaza al del teléfono en las pruebas.
+  shared_preferences_platform_interface: ^2.4.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/

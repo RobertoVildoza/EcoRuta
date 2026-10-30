@@ -1,0 +1,51 @@
+# Lo que genera la herramienta y no va al repositorio.
+#
+# La regla es simple: se versiona lo que escribimos nosotros. Todo lo
+# que Flutter puede volver a generar a partir de eso, no.
+
+# Flutter y Dart
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.log
+
+# pubspec.lock SÍ se versiona en una app (no en una librería): fija las
+# versiones exactas con las que probamos, así todo el grupo compila lo
+# mismo.
+
+# Editores
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# Android
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/key.properties
+android/app/debug/
+android/app/profile/
+android/app/release/
+*.jks
+*.keystore
+
+# iOS y macOS
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+ios/Flutter/ephemeral/
+macos/Pods/
+macos/Flutter/ephemeral/
+
+# Windows y Linux
+windows/flutter/ephemeral/
+linux/flutter/ephemeral/
+
+# Sistema
+.DS_Store
+Thumbs.db
