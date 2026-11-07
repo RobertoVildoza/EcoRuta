@@ -26,6 +26,7 @@ class Preferencias {
   // error: simplemente lee null para siempre. Con una constante, el que
   // avisa es el compilador.
   static const String claveAvisos = 'avisos_activados';
+  static const String claveAvisosPermiso = 'avisos_permiso';
   static const String claveBienvenida = 'bienvenida_vista';
   static const String claveBorradorTipo = 'borrador_tipo';
   static const String claveBorradorDireccion = 'borrador_direccion';
@@ -38,6 +39,7 @@ class Preferencias {
   /// estas.
   static const Set<String> clavesPropias = {
     claveAvisos,
+    claveAvisosPermiso,
     claveBienvenida,
     claveBorradorTipo,
     claveBorradorDireccion,
@@ -63,6 +65,20 @@ class Preferencias {
 
   Future<void> guardarAvisos(bool activados) =>
       _prefs.setBool(claveAvisos, activados);
+
+  /// Si el sistema ya nos dio permiso para mostrar avisos.
+  ///
+  /// Ojo: esto NO lo decide la app, lo decide el sistema operativo, y es
+  /// distinto de [avisosActivados], que es lo que quiere el vecino. Está
+  /// acá porque el servicio de avisos de esta versión es simulado y
+  /// necesita dónde recordarlo entre arranques, igual que lo recuerda el
+  /// sistema. Cuando entre el plugin de verdad, la respuesta sale del
+  /// sistema y estas dos funciones se borran.
+  Future<bool> permisoDeAvisos() async =>
+      await _prefs.getBool(claveAvisosPermiso) ?? false;
+
+  Future<void> guardarPermisoDeAvisos(bool concedido) =>
+      _prefs.setBool(claveAvisosPermiso, concedido);
 
   // Bienvenida
 

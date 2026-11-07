@@ -70,7 +70,11 @@ Future<void> main() async {
 
   // Simuladas: escriben en consola lo que harían. El README explica cómo
   // cambiarlas; todos dependen de la clase abstracta.
-  final ServicioDeNotificaciones notificaciones = NotificacionesSimuladas();
+  // Las preferencias le sirven para recordar el permiso entre arranques,
+  // que es lo que hace el sistema operativo y lo que la simulada imita.
+  final ServicioDeNotificaciones notificaciones = NotificacionesSimuladas(
+    preferencias: preferencias,
+  );
   final ServicioDeTareas tareas = TareasSimuladas();
 
   final ServicioDeConectividad conectividad = ConectividadConPlus();

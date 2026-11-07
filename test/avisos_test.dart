@@ -1,3 +1,4 @@
+import 'package:ecoruta/data/services/notificaciones_service.dart';
 import 'package:ecoruta/domain/models/reporte.dart';
 import 'package:ecoruta/domain/politica_de_avisos.dart';
 import 'package:ecoruta/ui/ajustes/view_models/ajustes_viewmodel.dart';
@@ -226,6 +227,45 @@ void main() {
       expect(segundaVez.avisosActivados, isTrue);
 
       segundaVez.dispose();
+    });
+  });
+
+  group('NotificacionesSimuladas', () {
+    test('el permiso sobrevive a "cerrar y abrir" la app', () async {
+      final preferencias = preferenciasEnMemoria();
+
+      final primeraVez = NotificacionesSimuladas(preferencias: preferencias);
+      await primeraVez.pedirPermiso();
+
+      // Una instancia nueva es como volver a abrir la app. El sistema
+      // operativo recuerda lo que el vecino contestó, así que la
+      // simulada tiene que recordarlo igual: si no, Ajustes muestra el
+      // interruptor en verde con un cartel que dice que los avisos
+      // están bloqueados, y no es cierto.
+      final segundaVez = NotificacionesSimuladas(preferencias: preferencias);
+
+      expect(await segundaVez.hayPermiso(), isTrue);
+    });
+
+    test('restablecer la app también borra el permiso', () async {
+      final preferencias = preferenciasEnMemoria();
+      final avisos = NotificacionesSimuladas(preferencias: preferencias);
+      await avisos.pedirPermiso();
+
+      await preferencias.borrarTodo();
+
+      // Una app recién instalada no tiene ningún permiso dado.
+      expect(await avisos.hayPermiso(), isFalse);
+    });
+
+    test('sin preferencias el permiso vive solo en memoria', () async {
+      // Es el caso de las pruebas que no necesitan persistencia, y la
+      // razón por la que la dependencia es opcional.
+      final avisos = NotificacionesSimuladas();
+
+      expect(await avisos.hayPermiso(), isFalse);
+      await avisos.pedirPermiso();
+      expect(await avisos.hayPermiso(), isTrue);
     });
   });
 }
