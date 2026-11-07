@@ -86,7 +86,8 @@ class ReporteRepositoryRemoto implements ReporteRepository {
 
   @override
   Future<void> refrescar() async {
-    _reportes = null;
+    // La caché de reportes NO se tira acá: `_pedirReportesAlServicio`
+    // necesita saber qué teníamos para no perder lo del vecino.
     _puntos = null;
 
     // Los dos pedidos salen juntos, así la espera es la del más lento y
@@ -101,17 +102,46 @@ class ReporteRepositoryRemoto implements ReporteRepository {
       await (_pedirReportesAlServicio(), _pedirPuntosAlServicio()).wait;
     } catch (_) {
       // Si alguno falla, las cachés quedan vacías: la próxima lectura lo
-      // vuelve a intentar y es el ViewModel el que muestra el error.
+      // vuelve a intentar y es el ViewModel el que muestra el error. Lo
+      // del vecino no se pierde: sigue en la base, que solo se reescribe
+      // cuando el pedido salió bien.
+      _reportes = null;
+      _puntos = null;
       return;
     }
   }
 
   /// Le pide los reportes al municipio y actualiza las dos copias.
+  ///
+  /// Lo que manda el municipio reemplaza a lo del municipio, pero los
+  /// reportes del vecino se conservan: mientras no haya servidor al que
+  /// subirlos, su lista no los puede traer, y pisarla encima los
+  /// borraría de la base. Es lo que pasaba al tocar Actualizar o al
+  /// volver a la app.
+  ///
+  /// Sin servidor no hay forma de distinguir un reporte del vecino de
+  /// una copia vieja del municipio, así que el criterio es prudente: lo
+  /// que la respuesta no trae, se conserva.
   Future<List<Reporte>> _pedirReportesAlServicio() async {
+    final List<Reporte> teniamos =
+        _reportes ?? await _reporteDao?.obtenerTodos() ?? const <Reporte>[];
+
     final List<Map<String, dynamic>> crudos = await _service
         .obtenerReportes()
         .timeout(limiteDeEspera);
-    final List<Reporte> reportes = crudos.map(Reporte.desdeJson).toList();
+    final List<Reporte> delMunicipio = crudos.map(Reporte.desdeJson).toList();
+
+    final Set<String> idsDelMunicipio = {
+      for (final Reporte reporte in delMunicipio) reporte.id,
+    };
+    final List<Reporte> propios = teniamos
+        .where((reporte) => !idsDelMunicipio.contains(reporte.id))
+        .toList();
+
+    // Los propios van primero, igual que en `agregar`: son los más
+    // nuevos y son los que el vecino quiere ver arriba.
+    final List<Reporte> reportes = [...propios, ...delMunicipio];
+
     _reportes = reportes;
     await _reporteDao?.guardarTodos(reportes);
     return reportes;

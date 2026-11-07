@@ -62,7 +62,35 @@ void main() {
 
     expect(servicio.pedidosDeReportes, 1);
     final reportes = await repositorio.obtenerReportes();
-    expect(reportes.first.id, 'r1'); // el del servicio
+    expect(reportes.any((r) => r.id == 'r1'), isTrue); // el del servicio
+
+    // 'viejo' también sigue ahí, y es a propósito: sin servidor, el
+    // repositorio no puede distinguir una copia vieja del municipio de
+    // un reporte que cargó el vecino, así que conserva lo que la
+    // respuesta no trae. Perder una copia vieja no cuesta nada; perder
+    // lo que cargó el vecino, sí.
+    expect(reportes.any((r) => r.id == 'viejo'), isTrue);
+  });
+
+  test('refrescar no borra los reportes que cargó el vecino', () async {
+    final dao = ReporteDao(base);
+    final repositorio = ReporteRepositoryRemoto(
+      ServicioFalso(),
+      reporteDao: dao,
+      puntoDao: PuntoDao(base),
+    );
+    await repositorio.obtenerReportes();
+    await repositorio.agregar(reporteDePrueba(id: 'mio'));
+
+    await repositorio.refrescar();
+
+    // Es el botón Actualizar del mapa, y también lo que corre solo al
+    // volver a la app. Antes, la lista del municipio pisaba la tabla
+    // entera y el reporte del vecino desaparecía del teléfono.
+    final reportes = await repositorio.obtenerReportes();
+    expect(reportes.any((r) => r.id == 'mio'), isTrue);
+    expect(reportes.any((r) => r.id == 'r1'), isTrue);
+    expect(await dao.contar(), 2);
   });
 
   test('un reporte nuevo se guarda en el teléfono', () async {
