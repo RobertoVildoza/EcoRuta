@@ -362,10 +362,26 @@ class _BloqueDeUbicacion extends StatelessWidget {
             children: [
               const Icon(Icons.my_location, size: 18, color: verde),
               const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Tomamos tu ubicación',
-                  style: TextStyle(color: verde, fontWeight: FontWeight.w600),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Tomamos tu ubicación',
+                      style: TextStyle(
+                        color: verde,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    // La coordenada, a la vista. Al campo de dirección
+                    // solo entra si estaba vacío, así que si el vecino
+                    // ya había escrito algo este es el único lugar
+                    // donde puede ver qué tomamos.
+                    Text(
+                      viewModel.ubicacionComoTexto ?? '',
+                      style: const TextStyle(fontSize: 12, color: gris),
+                    ),
+                  ],
                 ),
               ),
               // Que se pueda quitar importa: el vecino puede estar
