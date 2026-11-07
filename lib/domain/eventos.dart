@@ -14,7 +14,7 @@ import 'models/reporte.dart';
 // Con el bus, quien publica no sabe quién escucha y quien escucha no
 // sabe quién publicó.
 //
-// La advertencia: un bus global es cómodo, pero si TODO pasa por ahí se
+// La advertencia: un bus global es cómodo, pero si todo pasa por ahí se
 // vuelve difícil seguir quién provoca qué. Es buena idea para avisos que
 // cruzan la app; para el estado de una pantalla sigue siendo mejor un
 // ViewModel con ChangeNotifier.

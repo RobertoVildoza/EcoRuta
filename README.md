@@ -1,4 +1,4 @@
-# EcoRuta 3.0
+# EcoRuta 4.0
 
 App ciudadana del Programa EcoRuta: consultar cortes de calle y obras en
 la vía pública, y reportar incidentes viales al municipio.
@@ -8,14 +8,20 @@ arquitectura en capas, `ChangeNotifier`, carga asíncrona con sus tres
 estados, capacidades y políticas, diseño adaptativo y las reglas de
 código limpio de Effective Dart.
 
-La versión 3.0 suma lo de la unidad 5. Ahora la app **guarda lo que pasa
-en el teléfono**, sigue el estado de cada reporte con un `Stream`, avisa
-cuando el municipio lo mueve, le encarga al sistema que suba los
-pendientes cuando haya red, y se entera de que el vecino se fue, volvió
-o se quedó sin señal. El mapa sigue siendo simulado con coordenadas
-`x` / `y` porque todavía no vimos conexión a APIs.
+La versión 3.0 sumó lo de la unidad 5: la app **guarda lo que pasa en el
+teléfono**, sigue el estado de cada reporte con un `Stream`, avisa cuando
+el municipio lo mueve, le encarga al sistema que suba los pendientes
+cuando haya red, y se entera de que el vecino se fue, volvió o se quedó
+sin señal.
 
-43 archivos en `lib/`, 13 de pruebas.
+La versión 4.0 saca de la lista de pendientes los dos puntos que más
+pesaban. El mapa dejó de ser un dibujo: ahora son las imágenes reales de
+OpenStreetMap, y los puntos tienen latitud y longitud de verdad en lugar
+de proporciones sobre una imagen (3.16). Y el vecino puede tomar su
+ubicación con el GPS del teléfono, con los seis finales posibles
+modelados y probados uno por uno (3.17).
+
+47 archivos en `lib/`, 17 de pruebas, 145 pruebas en verde.
 
 ---
 
@@ -34,10 +40,15 @@ flutter pub get
 flutter run
 ```
 
-Las dependencias nuevas de esta versión (`shared_preferences`,
-`sqflite`, `path` y `connectivity_plus`, más `sqflite_common_ffi` para
-las pruebas) ya están en el `pubspec.yaml`, así que `flutter pub get`
-alcanza. Ninguna necesita tocar Gradle ni el `AndroidManifest.xml`.
+Las dependencias ya están en el `pubspec.yaml`, así que `flutter pub get`
+alcanza: `shared_preferences`, `sqflite`, `path` y `connectivity_plus`
+de la 3.0, más `flutter_map`, `latlong2` y `geolocator` de la 4.0, y
+`sqflite_common_ffi` para las pruebas.
+
+A diferencia de las de la 3.0, **las tres nuevas sí necesitan tocar el
+`AndroidManifest.xml`**: internet para que el mapa descargue sus
+imágenes, y ubicación para el GPS. Están en la sección que sigue. Gradle
+no hay que tocarlo.
 
 Antes de entregar:
 
@@ -79,6 +90,31 @@ En `ios/Runner/Info.plist`:
 </array>
 ```
 
+### Permisos del mapa y del GPS
+
+En `android/app/src/main/AndroidManifest.xml`, como hijos directos de
+`<manifest>`:
+
+```xml
+<uses-permission android:name="android.permission.INTERNET"/>
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+```
+
+Tres aclaraciones que cuestan una tarde si no se saben:
+
+- **`INTERNET` hay que declararlo aunque en depuración funcione sin él.**
+  Flutter lo agrega solo al manifiesto de debug, no al de release. Sin
+  esta línea el mapa se ve en blanco justo el día que se arma el APK
+  para mostrar.
+- **Van los dos permisos de ubicación, no solo el preciso.** Desde
+  Android 12 el vecino puede elegir darle a la app la ubicación
+  aproximada en lugar de la exacta, y si no se declara `COARSE` el
+  sistema ni siquiera le ofrece esa opción: le queda elegir entre la
+  precisa o nada.
+- El nombre visible de la app se fija con `android:label` dentro de
+  `<application>`.
+
 ---
 
 ## 2. Estructura
@@ -89,10 +125,12 @@ lib/
 ├── domain/                       Dart puro, sin Flutter
 │   ├── models/
 │   │   ├── reporte.dart              + aFila / desdeFila (SQLite)
-│   │   ├── punto.dart                + aFila / desdeFila (SQLite)
+│   │   ├── punto.dart                latitud/longitud + aFila/desdeFila
 │   │   ├── borrador.dart             lo escrito y no enviado
 │   │   └── metricas.dart             cálculo de las métricas
 │   ├── politica_de_avisos.dart   QUÉ merece interrumpir
+│   ├── distancia.dart            metros entre dos coordenadas
+│   ├── deteccion_de_parecidos.dart  sealed: ya lo reportaste / otro vecino
 │   └── eventos.dart              el bus: sealed class + broadcast
 ├── plataforma/                   lo que se PUEDE y lo que se DEBE
 │   ├── capacidades.dart
@@ -104,6 +142,7 @@ lib/
 │   │   ├── notificaciones_service.dart  abstracta + simulada
 │   │   ├── tareas_service.dart       abstracta + simulada
 │   │   ├── conectividad_service.dart abstracta + connectivity_plus
+│   │   ├── ubicacion_service.dart    abstracta + geolocator + simulada
 │   │   └── reloj.dart                la hora, inyectable
 │   ├── preferencias/             clave-valor (shared_preferences)
 │   │   └── preferencias.dart
@@ -116,6 +155,9 @@ lib/
 │       └── reporte_repository_remoto.dart
 └── ui/
     ├── core/                     tema, medidas, formato, diálogos
+    │   └── mendoza.dart          dónde centrar el mapa y cuánto acercarlo
+    ├── mapa/widgets/
+    │   └── mapa_real.dart        flutter_map + los pines encima
     └── <funcionalidad>/
         ├── view_models/          ChangeNotifier, sin BuildContext
         └── widgets/              pantallas y widgets privados
@@ -577,6 +619,89 @@ todo pasa por ahí se vuelve difícil seguir quién provoca qué. Acá lo
 usamos para dos avisos que cruzan la app, y el estado de cada pantalla
 sigue en su ViewModel.
 
+### 3.16 El mapa real
+
+Hasta la 3.0 el mapa era un dibujo: un rectángulo gris con unas líneas
+blancas haciendo de calles, y los puntos ubicados con `x` / `y` de 0 a 1
+sobre ese rectángulo. Ahora son las imágenes reales de OpenStreetMap.
+
+**Por qué OpenStreetMap y no Google Maps.** Google Maps exige una cuenta
+de facturación con tarjeta aunque el consumo entre en el cupo gratuito.
+Para un trabajo de cátedra eso es un costo real y un trámite que no
+aporta nada. OpenStreetMap no pide cuenta; a cambio pide dos cosas que
+la app cumple: identificarse con `userAgentPackageName` para que la
+fundación pueda cortarle el servicio a quien abuse, y mostrar la
+atribución, que está abajo a la derecha del mapa.
+
+**Lo que costó el cambio.** `Punto` pasó de `x` / `y` a `latitud` /
+`longitud`, y como la tabla `puntos` ya existía en los teléfonos, el
+cambio de esquema fue una **migración** real: `onUpgrade` con los pasos
+en `if` separados, versión 2 a 3, probada en `test/migracion_test.dart`
+contra un archivo temporal —no `inMemoryDatabasePath`, porque una base
+en memoria arranca de cero en cada apertura y entonces no hay nada que
+migrar—.
+
+**Lo que no costó nada.** Ninguna pantalla se enteró. El ViewModel, el
+repositorio y los DAO quedaron igual: lo único que cambió fue el widget
+que dibuja. Y dos archivos **desaparecieron enteros**: `area_mapa.dart`,
+que tenía la cuenta de coordenada a píxel, y `mapa_simulado.dart`, que
+dibujaba las calles. Esa cuenta ahora la hace la librería. Que la
+conversión se pudiera borrar de un solo archivo es la prueba de que
+estaba bien aislada.
+
+### 3.17 La ubicación del vecino
+
+El formulario tiene un botón de "usar mi ubicación" que toma la posición
+del GPS con `geolocator`.
+
+**Los seis finales posibles, modelados.** Pedirle la ubicación a un
+teléfono es la operación con más formas de salir mal de toda la app, así
+que `ResultadoDeUbicacion` es una clase `sealed` y cada final es un tipo:
+
+| Resultado | Cuándo |
+|---|---|
+| `UbicacionObtenida` | salió bien, con latitud y longitud |
+| `GpsApagado` | el vecino tiene la ubicación apagada en el teléfono |
+| `PermisoNegado` | dijo que no, pero se le puede volver a preguntar |
+| `PermisoNegadoParaSiempre` | dijo que no de forma definitiva |
+| `UbicacionTardoDemasiado` | no contestó en 8 segundos |
+| `NoSePudoUbicar` | falló por algo que no previmos |
+
+Que sea `sealed` no es decoración: el `switch` del ViewModel **tiene que
+cubrir los seis**, y el compilador lo verifica. Cuando agregamos el
+sexto, el analizador marcó solo el lugar que faltaba contemplar.
+
+**Por qué están separados `GpsApagado` y `PermisoNegado`.** Porque son
+dos problemas distintos con dos arreglos distintos, y un único mensaje
+de "no se pudo" dejaría al vecino sin saber cuál de los dos tocar. Hay
+una prueba que verifica que **los cinco mensajes de error son diferentes
+entre sí**.
+
+**Por qué existe `NoSePudoUbicar`.** Del otro lado hay un plugin que
+habla con el sistema operativo y puede fallar por motivos que no están
+en la lista. Sin ese caso habría que mentir y devolver uno de los otros,
+y el vecino leería un mensaje que no tiene nada que ver con lo que le
+pasó.
+
+**El permiso se pide en contexto**, cuando el vecino toca un botón que
+dice para qué sirve, y no al abrir la app. Y para el "no" definitivo
+—después del cual Android ya no vuelve a mostrar el cuadro— la pantalla
+ofrece abrir los ajustes del sistema, que es lo único que queda.
+
+**La dirección.** Si el vecino no escribió nada, la coordenada se usa
+como dirección: `-32.890200, -68.846200`. No es por comodidad: convertir
+una coordenada en "San Martín 1240" necesita **geocodificación inversa**,
+que es un servicio aparte que el municipio no nos dio. La coordenada
+igual es el dato más útil de los dos, porque con ella la cuadrilla llega
+al lugar exacto. Si el vecino escribió una referencia, la suya gana y la
+coordenada viaja aparte en el reporte.
+
+**Probado sin GPS.** `UbicacionFalsa` devuelve el resultado que la
+prueba le indique, así que los cinco finales malos se verifican en
+`flutter test`. Con el plugin real harían falta un teléfono con el GPS
+apagado, otro con el permiso negado para siempre y un tercero bajo
+techo.
+
 ---
 
 ## 4. Cobertura de los apuntes
@@ -595,7 +720,7 @@ sigue en su ViewModel.
 | 2 | Adaptativo y buenas prácticas | 3.6 |
 | 2 | Arquitectura en capas | sección 2 |
 | 3 | Código limpio | 3.10 |
-| 3 | Refactoring | esta versión entera es el refactor de la v1 |
+| 3 | Refactoring | la v3 entera es el refactor de la v1; en la v4, `area_mapa.dart` y `mapa_simulado.dart` se borraron enteros al entrar el mapa real (3.16) |
 | 3 | Capacidades y políticas | 3.2 |
 | 4 | Future y async/await | 3.3 y 3.4 |
 | 4 | Streams e isolates | 3.12 y 3.15 (el bus) |
@@ -603,6 +728,7 @@ sigue en su ViewModel.
 | 5 | Segundo plano | 3.14 |
 | 5 | Persistencia | 3.11 |
 | 5 | Eventos del sistema | 3.15 |
+| — | Mapa real y ubicación | 3.16 y 3.17 (fuera de los apuntes, pedido del MVP) |
 
 Lo que no se usó de los apuntes, y por qué:
 
@@ -635,7 +761,13 @@ test/repositorio_con_base_test.dart     el repositorio con la base enchufada
 test/seguimiento_test.dart              el Stream de estados
 test/avisos_test.dart                   la política de avisos y Ajustes
 test/eventos_test.dart                  el bus y la conectividad
+test/migracion_test.dart                onUpgrade de la versión 2 a la 3
+test/distancia_test.dart                metros entre dos coordenadas
+test/parecidos_test.dart                duplicados y enfriamiento
+test/ubicacion_test.dart                los seis finales del GPS
 ```
+
+**145 pruebas en 17 archivos**, todas en verde.
 
 Todas corren **sin red, sin emulador, sin esperas reales y sin levantar
 pantalla**, y eso no es casualidad: cada pieza recibe sus dependencias
@@ -656,6 +788,14 @@ suscripción a la conectividad, y que al descartar un ViewModel se corta
 el seguimiento. Sin eso, cada vez que se abre y se cierra una pantalla
 queda un oyente más colgado.
 
+Una más que vale la pena señalar, porque la escribimos después de que
+fallara: `area_mapa_test.dart` comparaba un `double` con `==` y daba
+`0.500000000000071` en lugar de `0.5`. No era un error del código sino
+de la prueba, y se corrigió con `closeTo`. Es el mismo fenómeno del caso
+del centavo del práctico de Refactoring: dos cuentas algebraicamente
+iguales no dan lo mismo en punto flotante. Ese archivo ya no existe
+—se fue con el mapa simulado— pero la lección quedó.
+
 ---
 
 ## 6. Lo que falta para el MVP
@@ -665,6 +805,10 @@ pasa, el modo offline ya no es un `Timer` sino una tarea encargada al
 sistema, el interruptor de avisos ya hace algo, y la app ya se entera de
 que el vecino volvió o se quedó sin señal.
 
+Lo que tachó la 4.0: **el mapa real y el GPS**, que eran los puntos 2 y
+3 de esta misma lista. El mapa muestra las calles de Mendoza y los
+reportes caen en la coordenada donde se los cargó.
+
 Lo que queda, ordenado por lo que más pesa:
 
 1. **Backend.** Es lo único verdaderamente bloqueante. `ReporteService`
@@ -673,24 +817,29 @@ Lo que queda, ordenado por lo que más pesa:
    demora. Sin un servidor del municipio no hay reportes de verdad, no
    hay moderación y no hay estados reales. Hace falta HTTP contra una
    API y alguien del lado del municipio que la atienda.
-2. **Mapa real.** Hoy `Punto` tiene `x` / `y` de 0 a 1 sobre una imagen.
-   Faltan `google_maps_flutter` o `flutter_map`, una API key con
-   facturación y pasar el modelo a latitud/longitud. Cuando se haga se
-   cambia `ReporteRepositoryRemoto` y no se toca ninguna pantalla:
-   justamente para eso está la capa.
-3. **GPS y cámara.** Ajustes explica los permisos, pero la app no los
-   pide ni los usa: la dirección se escribe a mano y la foto es un
-   ícono. Faltan `geolocator`, `image_picker` y `permission_handler`.
-   Sin GPS tampoco hay zona: por eso los reportes nuevos nacen con
-   `zonaSinDeterminar`, y por eso las métricas por zona que pidió la
-   clienta todavía no se pueden calcular sobre lo que carga el vecino.
-4. **Avisos y tareas de verdad.** La arquitectura está; faltan los dos
+2. **La cámara.** Ajustes explica el permiso, pero la foto sigue siendo
+   un ícono. Falta `image_picker`, el permiso en el manifiesto, y un
+   `ServicioDeCamara` abstracto con su falso: el mismo patrón que ya
+   está escrito tres veces —notificaciones, tareas y ubicación—, así
+   que es más trámite que diseño.
+3. **La zona del reporte.** Los reportes nuevos nacen con
+   `zonaSinDeterminar` y por eso las métricas por zona que pidió la
+   clienta todavía no se calculan sobre lo que carga el vecino. Ahora
+   que hay coordenada, se resuelve de dos formas: con los polígonos de
+   las zonas del municipio, o con geocodificación inversa.
+4. **Geocodificación inversa.** Para mostrar "San Martín 1240" en lugar
+   de la coordenada. Nominatim, del mismo proyecto OpenStreetMap, es
+   gratis y sin cuenta: es una llamada HTTP como la que hace
+   `ReporteService`.
+5. **Avisos y tareas de verdad.** La arquitectura está; faltan los dos
    plugins y la configuración de Android. Ver la sección 9.
-5. **Las dos reglas que la clienta aprobó y no están**: detección de
-   duplicados y límite de reportes por dispositivo. Las dos dependen del
-   backend, porque un límite que vive solo en el teléfono se saltea
-   reinstalando la app.
-6. **El manual de marca** de la Secretaría de Comunicación. La paleta
+6. **El límite de reportes por dispositivo**, que la clienta aprobó.
+   Depende del backend, porque un límite que vive solo en el teléfono se
+   saltea reinstalando la app. La otra regla que aprobó, la detección de
+   duplicados, **ya está**: `DetectorDeParecidos` avisa si el vecino
+   repite un reporte suyo o si otro vecino ya cargó algo parecido a 120
+   metros, y usa la distancia real entre coordenadas.
+7. **El manual de marca** de la Secretaría de Comunicación. La paleta
    actual es provisoria y `assets/images/` está vacío.
 
 Lo que **no** falta: no hay login porque reportar sin registrarse es una
@@ -776,6 +925,30 @@ dart format .
 flutter analyze
 flutter test
 ```
+
+**La 4.0 es la primera versión que se ejecutó en un teléfono.** Hasta la
+3.0 el proyecto se había verificado solo con `flutter analyze` y
+`flutter test`, que no necesitan las carpetas de plataforma. La 4.0 se
+corrió en un Samsung S24 con Android 16 y también en el navegador, con
+`flutter analyze` sin avisos y las 145 pruebas en verde.
+
+Correrla encontró dos cosas que ninguna prueba detectaba:
+
+- El interruptor de avisos de Ajustes **aparecía encendido sin que nunca
+  se hubiera pedido el permiso**, porque el valor por defecto de la
+  preferencia era `true`. La pantalla le decía al vecino que los avisos
+  funcionaban cuando no llegaba ninguno. Se corrigió a `false`: así el
+  interruptor dice la verdad y encenderlo es el gesto que dispara el
+  pedido de permiso, que es además lo que pide el apunte.
+- Al corregir eso aparecieron **cuatro pruebas que pasaban por el motivo
+  equivocado**: guardaban `false` y después verificaban que se leyera
+  `false`, que es exactamente lo que devolvería el código si la
+  escritura no hubiera hecho nada. Se dieron vuelta para que arranquen
+  de `true`.
+
+Las dos cosas confirman lo que dice el apunte de Refactoring sobre las
+redes de seguridad: una prueba en verde no garantiza que el
+comportamiento sea el correcto, solo que no cambió.
 
 ---
 
