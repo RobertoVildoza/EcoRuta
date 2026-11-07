@@ -29,7 +29,6 @@ class ReporteFila extends StatelessWidget {
     return GestureDetector(
       onTap: () => onAccion(AccionDeReporte.verDetalle),
       onLongPress: () => onAccion(AccionDeReporte.destacar),
-      // AnimatedContainer anima solo el cambio de decoration.
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),

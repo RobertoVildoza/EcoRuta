@@ -29,9 +29,6 @@ class Capacidades {
   /// sqflite existe en Android, iOS y macOS; en la web no hay. Donde no
   /// hay, la app corre igual pero sin guardar nada entre sesiones, y es
   /// el repositorio el que se arregla con eso.
-  ///
-  /// Es una capacidad de libro: describe lo que el dispositivo PUEDE
-  /// hacer, no lo que la app debe hacer.
   bool get puedeGuardarEnBase {
     if (kIsWeb) return false;
     return defaultTargetPlatform == TargetPlatform.android ||

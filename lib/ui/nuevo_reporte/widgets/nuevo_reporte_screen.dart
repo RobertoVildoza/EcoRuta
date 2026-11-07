@@ -103,7 +103,7 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
           FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: rojo),
             onPressed: () {
-              Navigator.pop(context); // cierra el diálogo y después llama
+              Navigator.pop(context);
               _llamar();
             },
             icon: const Icon(Icons.phone),
@@ -203,7 +203,6 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
                   style: estiloSecundario,
                 ),
                 const SizedBox(height: 16),
-                // Wrap baja de renglón los chips que no entran.
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
@@ -402,9 +401,7 @@ class _BloqueDeUbicacion extends StatelessWidget {
             ),
           ),
         ],
-        // Solo cuando ya no se puede volver a preguntar. En los otros
-        // casos tocar el botón de nuevo puede funcionar, y mandarlo a
-        // los ajustes sería hacerlo dar una vuelta al pedo.
+        // Solo con el permiso negado para siempre (ver el ViewModel).
         if (viewModel.necesitaAjustes) ...[
           const SizedBox(height: 4),
           TextButton.icon(

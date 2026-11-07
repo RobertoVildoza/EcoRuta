@@ -44,9 +44,7 @@ class Preferencias {
     claveBorradorComentario,
   };
 
-  // ------------------------------------------------------------------
   // Avisos
-  // ------------------------------------------------------------------
 
   /// Si el vecino quiere que le avisemos cuando cambia un reporte.
   ///
@@ -66,9 +64,7 @@ class Preferencias {
   Future<void> guardarAvisos(bool activados) =>
       _prefs.setBool(claveAvisos, activados);
 
-  // ------------------------------------------------------------------
   // Bienvenida
-  // ------------------------------------------------------------------
 
   /// Si el vecino ya pasó por la pantalla de bienvenida.
   Future<bool> bienvenidaVista() async =>
@@ -76,9 +72,7 @@ class Preferencias {
 
   Future<void> marcarBienvenidaVista() => _prefs.setBool(claveBienvenida, true);
 
-  // ------------------------------------------------------------------
   // Borrador del formulario
-  // ------------------------------------------------------------------
 
   /// Lo que el vecino había escrito y no llegó a enviar.
   ///
@@ -103,8 +97,6 @@ class Preferencias {
     await _prefs.remove(claveBorradorDireccion);
     await _prefs.remove(claveBorradorComentario);
   }
-
-  // ------------------------------------------------------------------
 
   /// Borra solo nuestras preferencias y deja las de los demás paquetes.
   Future<void> borrarTodo() => _prefs.clear(allowList: clavesPropias);

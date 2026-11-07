@@ -10,21 +10,15 @@ import '../../../plataforma/politicas.dart';
 
 // VIEWMODEL del formulario de nuevo reporte.
 //
-// Guarda qué tipo eligió el vecino, valida lo que escribió y arma el
-// Reporte. El texto de los campos se queda en la vista: es estado de
-// interfaz puro y no le importa a nadie más.
+// Guarda el tipo elegido, valida y arma el Reporte. El texto de los campos
+// queda en la vista (estado de interfaz puro).
 //
-// Recibe sus dependencias por constructor. Las que no tienen ninguna
-// configuración —el discador, las capacidades, las políticas y la
-// ubicación— traen la implementación verdadera como valor por defecto:
-// alcanza para la app, y el parámetro deja la puerta abierta para
-// pasarle una versión falsa en una prueba sin arrastrarla por cinco
-// pantallas desde main.dart. Las que sí tienen configuración, como las
-// preferencias, vienen de afuera.
+// Las dependencias sin configuración (discador, capacidades, políticas,
+// ubicación) traen la real por defecto y se reemplazan en una prueba; las
+// que tienen configuración (preferencias) vienen de afuera.
 //
-// La pantalla no pregunta nunca "¿es Android?": le pregunta a este
-// ViewModel si se puede llamar, y le pide la ubicación sin saber de
-// dónde sale.
+// La pantalla nunca pregunta "¿es Android?": pregunta si se puede llamar y
+// pide la ubicación sin saber de dónde sale.
 
 class NuevoReporteViewModel extends ChangeNotifier {
   NuevoReporteViewModel({
@@ -86,9 +80,7 @@ class NuevoReporteViewModel extends ChangeNotifier {
     _avisar();
   }
 
-  // ------------------------------------------------------------------
   // La ubicación
-  // ------------------------------------------------------------------
 
   double? _latitud;
   double? get latitud => _latitud;
@@ -202,9 +194,7 @@ class NuevoReporteViewModel extends ChangeNotifier {
     _avisar();
   }
 
-  // ------------------------------------------------------------------
   // El borrador
-  // ------------------------------------------------------------------
 
   /// Lee lo que el vecino había dejado escrito la última vez.
   ///

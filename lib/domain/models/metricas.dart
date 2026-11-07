@@ -54,10 +54,8 @@ class Metricas {
     );
   }
 
-  /// Cuántos reportes hay en total.
   final int total;
 
-  /// Cuántos están resueltos.
   final int resueltos;
 
   /// Días promedio hasta resolver, o `null` si todavía no se resolvió
@@ -67,13 +65,11 @@ class Metricas {
   /// Cuántos reportes se cargaron en cada mes, con la clave "2026-10".
   final Map<String, int> porMes;
 
-  /// Cuántos reportes hay en cada zona.
   final Map<String, int> porZona;
 
   /// Días promedio hasta resolver, por tipo de incidente.
   final Map<String, double> promedioPorCategoria;
 
-  /// Cuántos siguen sin resolver.
   int get sinResolver => total - resueltos;
 
   /// Qué porcentaje está resuelto, de 0 a 100.

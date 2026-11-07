@@ -78,7 +78,6 @@ class _ReportesScreenState extends State<ReportesScreen> {
   Widget build(BuildContext context) {
     final ReportesViewModel viewModel = widget.viewModel;
 
-    // ListenableBuilder redibuja cuando el ViewModel avisa.
     return ListenableBuilder(
       listenable: viewModel,
       builder: (context, _) {

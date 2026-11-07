@@ -44,9 +44,7 @@ const TextStyle estiloSecundario = TextStyle(
   height: 1.4,
 );
 
-// ---------------------------------------------------------------------
 // Cómo se ve cada estado de un reporte
-// ---------------------------------------------------------------------
 
 const Map<EstadoReporte, String> nombreEstado = {
   EstadoReporte.pendiente: 'Pendiente de envío',
@@ -80,9 +78,7 @@ const Map<EstadoReporte, String> detalleEstado = {
   EstadoReporte.resuelto: 'El municipio lo dio por resuelto',
 };
 
-// ---------------------------------------------------------------------
 // Cómo se ve cada punto del mapa
-// ---------------------------------------------------------------------
 
 const Map<TipoPunto, String> nombreTipo = {
   TipoPunto.corte: 'Corte',

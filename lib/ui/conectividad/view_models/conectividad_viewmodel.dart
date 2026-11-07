@@ -6,19 +6,12 @@ import '../../../data/services/conectividad_service.dart';
 
 // VIEWMODEL de la franja "Sin conexión".
 //
-// Hace las DOS cosas que hay que hacer con connectivity_plus, y por
-// motivos distintos:
+// Usa las dos cosas de connectivity_plus: hayRed() al arrancar (el Stream
+// solo avisa cambios; en modo avión la franja no aparecería) y cambios
+// después.
 //
-// · `hayRed()` una vez al arrancar, porque el Stream NO dice cómo está
-//   la red ahora: solo avisa cuando CAMBIA. Si el vecino abre la app ya
-//   en modo avión y nos quedamos solo con el Stream, la franja no
-//   aparece hasta que la red cambie.
-// · `cambios` después, para enterarnos de lo que pase mientras la app
-//   está abierta.
-//
-// Y una advertencia que la vista repite: tener red no es tener internet.
-// Un wifi de bar que pide login cuenta como wifi. La franja informa; el
-// manejo de errores de cada pantalla es lo que de verdad protege.
+// Tener red no es tener internet (wifi de bar con login): la franja
+// informa, el manejo de errores de cada pantalla protege.
 
 class ConectividadViewModel extends ChangeNotifier {
   ConectividadViewModel({required ServicioDeConectividad servicio})

@@ -51,9 +51,7 @@ class ReporteRepositoryRemoto implements ReporteRepository {
   /// Si esta copia de la app guarda los datos en el teléfono.
   bool get guardaLocalmente => _reporteDao != null;
 
-  // ------------------------------------------------------------------
   // Lectura
-  // ------------------------------------------------------------------
 
   @override
   Future<List<Reporte>> obtenerReportes() async {
@@ -129,9 +127,7 @@ class ReporteRepositoryRemoto implements ReporteRepository {
     return puntos;
   }
 
-  // ------------------------------------------------------------------
   // Escritura
-  // ------------------------------------------------------------------
 
   @override
   Future<void> agregar(Reporte nuevo) async {
@@ -160,16 +156,13 @@ class ReporteRepositoryRemoto implements ReporteRepository {
 
   @override
   Stream<EstadoReporte> seguirEstado(String id) async* {
-    // `await for` recorre el Stream del servicio como un for recorre una
-    // lista, pero esperando cada dato. Y `yield` emite el estado ya
-    // convertido, después de haberlo guardado.
+    // await for recorre el Stream esperando cada dato; yield emite el
+    // estado ya guardado.
     await for (final String nombre in _service.seguirReporte(id)) {
       final EstadoReporte estado = EstadoReporte.values.byName(nombre);
       await _guardarEstado(id, estado);
       yield estado;
     }
-    // Cuando la función termina, el Stream emite el evento de fin y
-    // quien escuche se entera por `onDone`.
   }
 
   /// Deja el estado nuevo en la caché y en la base.

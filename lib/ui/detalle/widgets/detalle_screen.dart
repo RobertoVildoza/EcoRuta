@@ -68,7 +68,6 @@ class _Encabezado extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // ClipRRect recorta las esquinas de todo lo que está adentro.
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: Stack(

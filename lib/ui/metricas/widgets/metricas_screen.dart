@@ -65,8 +65,6 @@ class _MetricasScreenState extends State<MetricasScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Métricas')),
       body: SafeArea(
-        // En una ventana ancha el contenido no se estira de punta a
-        // punta: queda centrado con un ancho máximo.
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: anchoMaximoDeContenido),
@@ -190,7 +188,6 @@ class _Tarjeta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Copia local: así se puede preguntar si es null y después usarla.
     final String? detalleOpcional = detalle;
 
     return Container(

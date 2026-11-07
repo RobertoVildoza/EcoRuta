@@ -85,7 +85,6 @@ class Reporte {
 
   final double? longitud;
 
-  /// Si el reporte tiene ubicación de verdad.
   bool get tieneUbicacion => latitud != null && longitud != null;
 
   /// Opcional.
@@ -132,11 +131,7 @@ class Reporte {
     );
   }
 
-  /// Arma un reporte a partir de una fila de la base local.
-  ///
-  /// SQLite tiene muy pocos tipos: no hay fechas ni enums. Las fechas se
-  /// guardan como `INTEGER` (milisegundos) y el estado como `TEXT` con
-  /// el nombre del valor del enum.
+  /// Desde una fila de SQLite: fechas como INTEGER (ms), estado como TEXT.
   factory Reporte.desdeFila(Map<String, Object?> fila) {
     final int? resolucion = fila['fecha_resolucion'] as int?;
 

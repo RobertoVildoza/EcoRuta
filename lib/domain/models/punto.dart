@@ -25,7 +25,6 @@ class Punto {
   /// volver a tocar el modelo ni la base cuando entre el segundo.
   final double latitud;
 
-  /// Longitud real del punto.
   final double longitud;
 
   /// `false` = vigente hoy.
@@ -46,12 +45,8 @@ class Punto {
     );
   }
 
-  /// Arma un punto a partir de una fila de la base local.
-  ///
-  /// Dos conversiones que SQLite obliga a hacer a mano: no tiene
-  /// booleanos —`programado` viaja como 1 o 0— y un número sin decimales
-  /// puede volver como `int`, así que se lee con `as num` y no con
-  /// `as double`.
+  /// Desde una fila de SQLite: programado viaja como 1/0 y los números se
+  /// leen como num.
   factory Punto.desdeFila(Map<String, Object?> fila) {
     return Punto(
       tipo: TipoPunto.values.byName(fila['tipo'] as String),

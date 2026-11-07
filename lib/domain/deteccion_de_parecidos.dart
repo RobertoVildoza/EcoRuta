@@ -88,7 +88,7 @@ class DetectorDeParecidos {
     DateTime ahora,
   ) {
     for (final Reporte viejo in propios) {
-      if (viejo.id == nuevo.id) continue; // no se compara consigo mismo
+      if (viejo.id == nuevo.id) continue;
       if (viejo.categoria != nuevo.categoria) continue;
 
       // Un reporte ya resuelto o dado de baja no bloquea nada: si el

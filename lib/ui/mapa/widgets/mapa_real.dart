@@ -8,10 +8,8 @@ import '../../core/tema.dart';
 
 /// El mapa de verdad: las imágenes de OpenStreetMap con los pines arriba.
 ///
-/// Reemplaza al mapa dibujado a mano de la versión anterior. El cambio no
-/// tocó el modelo, ni el repositorio, ni el ViewModel: los puntos ya
-/// viajaban con latitud y longitud desde que migramos la tabla, así que
-/// acá solo hay que armarlos como marcadores.
+/// Reemplaza al mapa dibujado a mano sin tocar modelo, repositorio ni
+/// ViewModel: los puntos ya traían latitud y longitud.
 ///
 /// Elegimos OpenStreetMap y no Google Maps porque el segundo exige una
 /// cuenta de facturación con tarjeta aunque el consumo entre en el cupo
@@ -35,9 +33,7 @@ class MapaReal extends StatelessWidget {
         initialZoom: zoomInicial,
         minZoom: zoomMinimo,
         maxZoom: zoomMaximo,
-        // Se puede arrastrar y hacer pinza, pero no rotar. Un mapa
-        // girado sin querer con dos dedos es la forma más rápida de que
-        // el vecino pierda el norte y no sepa cómo volver.
+        // Sin rotación: un mapa girado sin querer desorienta al vecino.
         interactionOptions: InteractionOptions(
           flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
         ),
@@ -74,8 +70,7 @@ class MapaReal extends StatelessWidget {
 
 /// El pin de un punto. Relleno = vigente hoy; hueco = programado.
 ///
-/// Es el mismo de la versión anterior: el mapa cambió debajo, pero lo
-/// que el vecino aprendió a leer no.
+/// Mismo pin que antes: lo que el vecino aprendió a leer no cambia.
 class _Pin extends StatelessWidget {
   const _Pin({required this.punto, required this.onTap});
 

@@ -6,15 +6,10 @@ import '../../../data/services/tareas_service.dart';
 
 // VIEWMODEL de Ajustes.
 //
-// Hasta la versión anterior, el interruptor de notificaciones era un
-// `bool` adentro de la pantalla: al cerrar la app se perdía y no hacía
-// nada. Ahora la preferencia se guarda y, cuando el vecino la activa, es
-// el momento de pedirle el permiso al sistema.
-//
-// Pedirlo acá y no al abrir la app es la buena práctica: el vecino
-// acaba de tocar un interruptor que dice para qué sirve, así que
-// entiende qué gana. En iOS el cuadro aparece UNA sola vez; si lo
-// rechaza ahí, solo se cambia desde los ajustes del teléfono.
+// Guarda la preferencia de avisos y, al activarla, pide el permiso: en
+// contexto (el vecino acaba de tocar el interruptor), no al abrir la app.
+// En iOS el cuadro aparece una sola vez; si lo rechaza, solo se cambia
+// desde Ajustes del teléfono.
 
 class AjustesViewModel extends ChangeNotifier {
   AjustesViewModel({

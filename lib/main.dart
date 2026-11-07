@@ -68,10 +68,8 @@ Future<void> main() async {
     puntoDao: puntoDao,
   );
 
-  // Avisos y tareas de fondo. Las dos implementaciones son simuladas:
-  // dejan escrito en la consola lo que harían. El README explica qué
-  // reemplazar para que sean las de verdad; la app no cambia, porque
-  // todo el mundo depende de la clase abstracta y no del plugin.
+  // Simuladas: escriben en consola lo que harían. El README explica cómo
+  // cambiarlas; todos dependen de la clase abstracta.
   final ServicioDeNotificaciones notificaciones = NotificacionesSimuladas();
   final ServicioDeTareas tareas = TareasSimuladas();
 
@@ -81,7 +79,6 @@ Future<void> main() async {
   // falta. Es un Stream broadcast: lo escuchan varias pantallas.
   final BusDeEventos bus = BusDeEventos();
 
-  // Si el vecino ya pasó por la bienvenida, entra directo al mapa.
   final bool bienvenidaVista = await preferencias.bienvenidaVista();
 
   runApp(

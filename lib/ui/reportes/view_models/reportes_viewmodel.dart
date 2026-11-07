@@ -98,9 +98,7 @@ class ReportesViewModel extends ChangeNotifier {
     if (!_descartado) notifyListeners();
   }
 
-  // ------------------------------------------------------------------
   // Lo que la vista lee
-  // ------------------------------------------------------------------
 
   int get pendientes => _reportes.where((r) => r.estaPendiente).length;
 
@@ -115,9 +113,7 @@ class ReportesViewModel extends ChangeNotifier {
 
   bool estaDestacado(Reporte reporte) => reporte.id == _idDestacado;
 
-  // ------------------------------------------------------------------
   // Comandos
-  // ------------------------------------------------------------------
 
   /// Busca si ya hay algo parecido a [nuevo] antes de guardarlo.
   ///
@@ -147,14 +143,16 @@ class ReportesViewModel extends ChangeNotifier {
 
   Future<void> cargar() async {
     _estado = EstadoCarga.cargando;
-    _avisar(); // la vista muestra el indicador de carga
+    _avisar();
     try {
       _reportes = await _repositorio.obtenerReportes();
       _estado = EstadoCarga.exito;
     } catch (_) {
       _estado = EstadoCarga.error;
     } finally {
-      _avisar(); // se ejecuta siempre, haya error o no
+      // En el finally: la pantalla sale de "cargando" aunque el
+      // repositorio haya fallado.
+      _avisar();
     }
   }
 
@@ -221,10 +219,8 @@ class ReportesViewModel extends ChangeNotifier {
 
     _bus?.publicar(ReporteCambioDeEstado(actualizado));
 
-    // `unawaited` deja explícito que no esperamos el aviso: el callback
-    // de `listen` no puede esperar, y si el aviso tarda no queremos
-    // frenar la pantalla. Sin esto, el analizador marcaría el Future sin
-    // await (regla unawaited_futures).
+    // unawaited: el callback de listen no puede esperar y el aviso no debe
+    // frenar la pantalla.
     unawaited(_avisarSiCorresponde(actualizado));
   }
 

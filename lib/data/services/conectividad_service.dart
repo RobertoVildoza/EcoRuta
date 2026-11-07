@@ -32,7 +32,6 @@ class ConectividadConPlus implements ServicioDeConectividad {
 
   @override
   Stream<bool> get cambios => _connectivity.onConnectivityChanged
-      // De la lista de redes a un sí o un no.
       .map(_hayAlguna)
       // Sin esto avisaríamos dos veces lo mismo: pasar de wifi a datos
       // sigue siendo "hay red".

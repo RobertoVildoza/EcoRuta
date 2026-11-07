@@ -42,7 +42,6 @@ class MapaScreen extends StatelessWidget {
   final Future<void> Function() onActualizar;
 
   Future<void> _abrirNuevoReporte(BuildContext context) async {
-    // push devuelve lo que la otra pantalla mande con pop.
     final Reporte? nuevo = await Navigator.push<Reporte>(
       context,
       MaterialPageRoute(

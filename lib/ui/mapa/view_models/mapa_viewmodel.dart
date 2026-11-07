@@ -68,9 +68,7 @@ class MapaViewModel extends ChangeNotifier {
     if (!_descartado) notifyListeners();
   }
 
-  // ------------------------------------------------------------------
   // Lo que la vista lee
-  // ------------------------------------------------------------------
 
   /// Los puntos que corresponden al filtro actual.
   List<Punto> get puntosVisibles {
@@ -87,9 +85,7 @@ class MapaViewModel extends ChangeNotifier {
   bool get enVivo =>
       DateTime.now().difference(_actualizado).inMinutes < minutosEnVivo;
 
-  // ------------------------------------------------------------------
   // Comandos
-  // ------------------------------------------------------------------
 
   Future<void> cargar() async {
     _estado = EstadoCarga.cargando;

@@ -78,9 +78,7 @@ class ReporteService {
     }
   }
 
-  // ------------------------------------------------------------------
-  // Datos de demostración, en el formato en que llegarían del servidor.
-  // ------------------------------------------------------------------
+  // Datos de demostración, con la forma del JSON real.
 
   static const List<Map<String, dynamic>> _reportes = [
     {

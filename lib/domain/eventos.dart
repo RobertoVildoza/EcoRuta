@@ -21,10 +21,9 @@ import 'models/reporte.dart';
 
 /// Algo que pasó adentro de la app y le puede interesar a otra pantalla.
 ///
-/// `sealed` le dice al compilador que no hay otros tipos de evento fuera
-/// de este archivo. A cambio, un `switch` sobre un EventoDeApp tiene que
-/// cubrir todos los casos, y si mañana agregamos uno nuevo el compilador
-/// marca cada `switch` que se lo olvidó.
+/// sealed: un switch sobre EventoDeApp tiene que cubrir todos los casos.
+/// Si mañana se agrega uno nuevo, el compilador marca cada switch
+/// que se lo olvidó.
 sealed class EventoDeApp {
   const EventoDeApp();
 }

@@ -12,17 +12,11 @@ const double _metrosPorGradoDeLatitud = 111320;
 
 /// La distancia entre dos puntos, en metros.
 ///
-/// Usa la aproximación plana: se trata el pedazo de mundo como si fuera
-/// una hoja de papel. A las distancias que nos importan —cuadras— el
-/// error es de centímetros, y la fórmula se entiende de un vistazo.
-/// Para distancias de cientos de kilómetros habría que usar Haversine,
-/// que tiene en cuenta la curvatura.
+/// Aproximación plana: a escala de cuadras el error es de centímetros (a
+/// cientos de km habría que usar Haversine).
 ///
-/// La corrección que sí hace falta es la de la longitud: los meridianos
-/// se juntan hacia los polos, así que un grado de longitud mide menos
-/// cuanto más lejos del ecuador. En Mendoza, alrededor de 93 km en lugar
-/// de 111. Sin esa corrección, un punto a 100 metros al este parecería
-/// estar a 120.
+/// La longitud se corrige: en Mendoza un grado mide ~93 km, no 111; sin
+/// eso, 100 m al este parecerían 120.
 double distanciaEnMetros({
   required double latitud1,
   required double longitud1,

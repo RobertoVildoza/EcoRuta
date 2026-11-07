@@ -105,9 +105,7 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
 
   @override
   void dispose() {
-    // Todo lo que se abrió, se cierra: el listener del ciclo de vida,
-    // la suscripción a los toques y los tres ViewModels, que a su vez
-    // cancelan lo suyo.
+    // Todo lo que se abrió, se cierra.
     _cicloDeVida.dispose();
     _toques?.cancel();
     _mapaViewModel.dispose();
@@ -147,11 +145,8 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Medir la ventana y bifurcar, los pasos 2 y 3 del apunte.
-    //
-    // `sizeOf` y no `MediaQuery.of`: con `of` esta pantalla se
-    // reconstruiría cuando cambia cualquier dato del MediaQuery (el
-    // teclado, el brillo); con `sizeOf`, solo cuando cambia el tamaño.
+    // sizeOf y no MediaQuery.of: solo reconstruye si cambia el tamaño, no
+    // el teclado ni el brillo.
     final double ancho = MediaQuery.sizeOf(context).width;
 
     // IndexedStack muestra una pestaña pero no destruye las otras.
