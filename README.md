@@ -21,7 +21,12 @@ de proporciones sobre una imagen (3.16). Y el vecino puede tomar su
 ubicación con el GPS del teléfono, con los seis finales posibles
 modelados y probados uno por uno (3.17).
 
-47 archivos en `lib/`, 17 de pruebas, 145 pruebas en verde.
+La 4.0 también es la primera versión con identidad propia. El manual de
+marca de la Secretaría de Comunicación nunca llegó, así que la hicimos
+nosotros: una hoja cuya nervadura es la línea central punteada de una
+calle, en la misma paleta verde que ya usaba la app.
+
+47 archivos en `lib/`, 17 de pruebas, 149 pruebas en verde.
 
 ---
 
@@ -162,6 +167,11 @@ lib/
         ├── view_models/          ChangeNotifier, sin BuildContext
         └── widgets/              pantallas y widgets privados
 ```
+
+Fuera de `lib/`, `assets/images/` tiene el logo en sus dos versiones y
+el isotipo suelto; el ícono de la app vive en
+`android/app/src/main/res/mipmap-*/`, en las cinco densidades que pide
+Android.
 
 La regla de dependencias apunta en un solo sentido:
 
@@ -487,6 +497,17 @@ teléfono —es instantáneo y funciona sin señal— y solo va al servicio si
 no hay nada guardado. `refrescar()` va derecho al municipio, que es
 justamente lo que significa refrescar.
 
+**Y lo que el municipio no conoce, no se pisa.** `refrescar()` trae la
+lista del municipio y la guarda, pero antes se queda con los reportes
+que ya estaban y que esa lista no trae: son los que cargó el vecino,
+que sin servidor no existen en ningún otro lado que este teléfono.
+Antes de eso, tocar Actualizar —o simplemente volver a la app, que
+refresca sola— borraba de la base lo que el vecino acababa de cargar.
+Sin servidor no hay forma de distinguir un reporte del vecino de una
+copia vieja del municipio, así que el criterio es prudente: lo que la
+respuesta no trae, se conserva. Perder una copia vieja no cuesta nada;
+perder lo que cargó el vecino, sí.
+
 **Los DAO son opcionales a propósito.** En la web no hay sqflite, así
 que ahí quedan en `null` y el repositorio funciona igual, solo que sin
 guardar. Quién decide eso es `Capacidades.puedeGuardarEnBase`, en
@@ -549,6 +570,19 @@ vecino lo toca en vez de la de inicio.
 que escribe el aviso en la consola en lugar de mostrarlo. La
 arquitectura es la definitiva; lo que falta es el plugin. Ver la
 sección 9.
+
+Un detalle que solo aparece con el servicio simulado: el permiso del
+sistema **también tiene que sobrevivir a cerrar la app**, porque es lo
+que hace el sistema operativo de verdad. La primera versión lo guardaba
+en una variable en memoria, así que al reabrir la app volvía a cero
+mientras la preferencia del vecino seguía encendida, y Ajustes mostraba
+el interruptor en verde con un cartel que decía que los avisos estaban
+bloqueados. Ahora lo guarda en una clave propia, `avisos_permiso`,
+separada de `avisos_activados`: la primera es lo que concedió el
+sistema y la segunda lo que quiere el vecino, que son dos cosas
+distintas y por eso son dos claves. La clave nueva entra en la lista
+que borra "Restablecer la app", porque una app recién instalada no
+tiene ningún permiso dado.
 
 ### 3.14 Segundo plano
 
@@ -696,6 +730,12 @@ igual es el dato más útil de los dos, porque con ella la cuadrilla llega
 al lugar exacto. Si el vecino escribió una referencia, la suya gana y la
 coordenada viaja aparte en el reporte.
 
+**La coordenada se ve siempre.** Al campo de dirección solo entra si
+estaba vacío —lo que el vecino sabe del lugar vale más que un par de
+números—, así que el bloque de ubicación la muestra además debajo de
+"Tomamos tu ubicación". Sin eso, quien ya había escrito una referencia
+no tenía dónde ver qué se había tomado.
+
 **Probado sin GPS.** `UbicacionFalsa` devuelve el resultado que la
 prueba le indique, así que los cinco finales malos se verifican en
 `flutter test`. Con el plugin real harían falta un teléfono con el GPS
@@ -767,7 +807,7 @@ test/parecidos_test.dart                duplicados y enfriamiento
 test/ubicacion_test.dart                los seis finales del GPS
 ```
 
-**145 pruebas en 17 archivos**, todas en verde.
+**149 pruebas en 17 archivos**, todas en verde.
 
 Todas corren **sin red, sin emulador, sin esperas reales y sin levantar
 pantalla**, y eso no es casualidad: cada pieza recibe sus dependencias
@@ -839,8 +879,11 @@ Lo que queda, ordenado por lo que más pesa:
    duplicados, **ya está**: `DetectorDeParecidos` avisa si el vecino
    repite un reporte suyo o si otro vecino ya cargó algo parecido a 120
    metros, y usa la distancia real entre coordenadas.
-7. **El manual de marca** de la Secretaría de Comunicación. La paleta
-   actual es provisoria y `assets/images/` está vacío.
+7. **El manual de marca** de la Secretaría de Comunicación, que nunca
+   llegó. Mientras tanto la identidad es nuestra: logo, isotipo e ícono
+   de la app, en la paleta que ya usábamos. Si algún día llega el
+   manual, se reemplazan los archivos de `assets/images/` y las cinco
+   densidades del ícono, y no hace falta tocar ni una línea de Dart.
 
 Lo que **no** falta: no hay login porque reportar sin registrarse es una
 decisión de producto que la clienta aprobó, no algo pendiente.
@@ -930,9 +973,9 @@ flutter test
 3.0 el proyecto se había verificado solo con `flutter analyze` y
 `flutter test`, que no necesitan las carpetas de plataforma. La 4.0 se
 corrió en un Samsung S24 con Android 16 y también en el navegador, con
-`flutter analyze` sin avisos y las 145 pruebas en verde.
+`flutter analyze` sin avisos y las 149 pruebas en verde.
 
-Correrla encontró dos cosas que ninguna prueba detectaba:
+Correrla encontró cinco cosas que ninguna prueba detectaba:
 
 - El interruptor de avisos de Ajustes **aparecía encendido sin que nunca
   se hubiera pedido el permiso**, porque el valor por defecto de la
@@ -946,9 +989,23 @@ Correrla encontró dos cosas que ninguna prueba detectaba:
   escritura no hubiera hecho nada. Se dieron vuelta para que arranquen
   de `true`.
 
-Las dos cosas confirman lo que dice el apunte de Refactoring sobre las
+- **Al actualizar desaparecían los reportes del vecino.** La lista del
+  municipio reemplazaba la tabla entera, y lo que el vecino había
+  cargado no venía en esa lista porque no hay servidor al que subirlo.
+  Pasaba al tocar Actualizar y también solo, al volver a la app. Ver
+  3.11.
+- **El permiso de avisos no sobrevivía a cerrar la app**, porque el
+  servicio simulado lo guardaba en una variable en memoria mientras la
+  preferencia del vecino sí se guardaba en disco. Ver 3.13.
+- **La coordenada tomada no se veía en ningún lado** si el vecino ya
+  había escrito una dirección a mano, porque el único lugar donde se
+  mostraba era ese campo. Ver 3.17.
+
+Las cinco confirman lo que dice el apunte de Refactoring sobre las
 redes de seguridad: una prueba en verde no garantiza que el
-comportamiento sea el correcto, solo que no cambió.
+comportamiento sea el correcto, solo que no cambió. Las tres últimas
+aparecieron usando la app en el teléfono, y las tres tienen ahora una
+prueba que las fija.
 
 ---
 
