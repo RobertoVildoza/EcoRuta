@@ -66,17 +66,15 @@ class BienvenidaScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Spacer(),
-              const Icon(Icons.map_outlined, size: 64, color: verde),
-              const SizedBox(height: 16),
-              const Text(
-                'EcoRuta',
-                style: TextStyle(
-                  fontSize: 34,
-                  fontWeight: FontWeight.w700,
-                  color: textoOscuro,
-                ),
+              // El logo ya trae el nombre adentro, así que reemplaza al
+              // ícono y al título. El semanticLabel va porque una imagen
+              // sin etiqueta el lector de pantalla la saltea.
+              Image.asset(
+                'assets/images/logo.png',
+                height: 72,
+                semanticLabel: 'EcoRuta',
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               const Text(
                 'Enterate de los cortes y obras antes de salir. Si ves un '
                 'problema en la calle, avisale al municipio.',

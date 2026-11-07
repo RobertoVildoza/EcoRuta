@@ -239,7 +239,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
                 const Padding(
                   padding: EdgeInsets.all(16),
                   child: Text(
-                    'EcoRuta · versión 3.0\nDatos de demostración',
+                    'EcoRuta · versión 4.0\nDatos de demostración',
                     style: TextStyle(fontSize: 12, color: gris),
                   ),
                 ),
