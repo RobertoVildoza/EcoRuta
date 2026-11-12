@@ -28,8 +28,10 @@ class ReporteItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ExpansionTile(
-      // PageStorageKey: recuerda si estaba abierta al volver a la pestaña.
-      key: PageStorageKey<String>(categoria),
+      // Sin PageStorageKey a propósito: qué categoría está abierta lo
+      // maneja ReportesScreen con su Set. Con la clave puesta, el scroll
+      // del menú de la fila leía ese mismo casillero esperando un double
+      // y encontraba el bool del acordeón
       initiallyExpanded: abierta,
       shape: const Border(), // saca las líneas que dibuja por defecto
       collapsedShape: const Border(),
