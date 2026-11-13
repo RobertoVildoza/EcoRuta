@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../data/preferencias/preferencias.dart';
+import '../../../data/services/camara_service.dart';
 import '../../../domain/deteccion_de_parecidos.dart';
 import '../../../domain/models/punto.dart';
 import '../../../domain/models/reporte.dart';
@@ -24,6 +25,7 @@ class MapaScreen extends StatelessWidget {
     required this.onReporteCargado,
     required this.onActualizar,
     required this.preferencias,
+    required this.camara,
   });
 
   final MapaViewModel viewModel;
@@ -35,6 +37,9 @@ class MapaScreen extends StatelessWidget {
   /// Viaja hasta la pantalla de nuevo reporte, que es la que lo usa.
   final Preferencias preferencias;
 
+  /// Viaja hasta la pantalla de nuevo reporte, que es la que la usa.
+  final ServicioDeCamara camara;
+
   /// Qué hacer cuando el vecino toca "Actualizar".
   ///
   /// La pantalla no sabe cómo se actualiza: avisa, y el que decide es
@@ -45,7 +50,8 @@ class MapaScreen extends StatelessWidget {
     final Reporte? nuevo = await Navigator.push<Reporte>(
       context,
       MaterialPageRoute(
-        builder: (context) => NuevoReporteScreen(preferencias: preferencias),
+        builder: (context) =>
+            NuevoReporteScreen(preferencias: preferencias, camara: camara),
       ),
     );
     if (nuevo == null) return; // volvió sin cargar nada

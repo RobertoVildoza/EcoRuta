@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../data/preferencias/preferencias.dart';
 import '../../../data/repositories/reporte_repository.dart';
+import '../../../data/services/camara_service.dart';
 import '../../../data/services/conectividad_service.dart';
 import '../../../data/services/notificaciones_service.dart';
 import '../../../data/services/tareas_service.dart';
@@ -24,6 +25,7 @@ class BienvenidaScreen extends StatelessWidget {
     required this.notificaciones,
     required this.tareas,
     required this.conectividad,
+    required this.camara,
     required this.bus,
   });
 
@@ -32,6 +34,7 @@ class BienvenidaScreen extends StatelessWidget {
   final ServicioDeNotificaciones notificaciones;
   final ServicioDeTareas tareas;
   final ServicioDeConectividad conectividad;
+  final ServicioDeCamara camara;
   final BusDeEventos bus;
 
   Future<void> _empezar(BuildContext context) async {
@@ -50,6 +53,7 @@ class BienvenidaScreen extends StatelessWidget {
           notificaciones: notificaciones,
           tareas: tareas,
           conectividad: conectividad,
+          camara: camara,
           bus: bus,
         ),
       ),

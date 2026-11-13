@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../data/preferencias/preferencias.dart';
+import '../../../data/services/camara_service.dart';
 import '../../../domain/models/borrador.dart';
 import '../../../domain/models/reporte.dart';
 import '../../core/dialogos.dart';
@@ -15,9 +16,14 @@ import '../view_models/nuevo_reporte_viewmodel.dart';
 /// de interfaz puro, y por el borrador: esta pantalla es la que se
 /// entera de que la app deja de verse.
 class NuevoReporteScreen extends StatefulWidget {
-  const NuevoReporteScreen({super.key, required this.preferencias});
+  const NuevoReporteScreen({
+    super.key,
+    required this.preferencias,
+    required this.camara,
+  });
 
   final Preferencias preferencias;
+  final ServicioDeCamara camara;
 
   @override
   State<NuevoReporteScreen> createState() => _NuevoReporteScreenState();
@@ -29,6 +35,7 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
 
   late final NuevoReporteViewModel _viewModel = NuevoReporteViewModel(
     preferencias: widget.preferencias,
+    camara: widget.camara,
   );
 
   /// Escucha el ciclo de vida de la app, no el del widget.
@@ -241,6 +248,13 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
                   onAbrirAjustes: _abrirAjustes,
                 ),
                 const SizedBox(height: 16),
+                _BloqueDeFoto(
+                  viewModel: _viewModel,
+                  // Igual que con la ubicación: el ViewModel avisa al
+                  // empezar y al terminar, no hay nada que esperar acá.
+                  onSacarFoto: () => unawaited(_viewModel.sacarFoto()),
+                ),
+                const SizedBox(height: 16),
                 TextField(
                   controller: _comentario,
                   maxLines: 3,
@@ -329,6 +343,68 @@ class _AvisoEmergencia extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// El botón de la foto y lo que haya pasado con ella.
+///
+/// Tres estados y uno solo visible a la vez: sacando, con la foto ya
+/// tomada (vista previa y opción de sacarla de nuevo), o sin ella. Si
+/// falla, el mensaje sale del ViewModel y se suma al estado que haya.
+class _BloqueDeFoto extends StatelessWidget {
+  const _BloqueDeFoto({required this.viewModel, required this.onSacarFoto});
+
+  final NuevoReporteViewModel viewModel;
+  final VoidCallback onSacarFoto;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool sacando = viewModel.sacandoFoto;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (viewModel.hayFoto) ...[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.memory(
+              viewModel.foto!,
+              height: 200,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              semanticLabel: 'Foto del problema',
+            ),
+          ),
+          const SizedBox(height: 6),
+        ],
+        OutlinedButton.icon(
+          // Deshabilitado mientras espera: abrir la cámara dos veces no
+          // la apura.
+          onPressed: sacando ? null : onSacarFoto,
+          icon: sacando
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.photo_camera_outlined),
+          label: Text(
+            sacando
+                ? 'Esperando la foto…'
+                : viewModel.hayFoto
+                ? 'Sacar otra foto'
+                : 'Sacar una foto (opcional)',
+          ),
+        ),
+        if (viewModel.mensajeDeFoto != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            viewModel.mensajeDeFoto!,
+            style: const TextStyle(fontSize: 12, color: rojo),
+          ),
+        ],
+      ],
     );
   }
 }

@@ -8,6 +8,7 @@ import 'data/db/reporte_dao.dart';
 import 'data/preferencias/preferencias.dart';
 import 'data/repositories/reporte_repository.dart';
 import 'data/repositories/reporte_repository_remoto.dart';
+import 'data/services/camara_service.dart';
 import 'data/services/conectividad_service.dart';
 import 'data/services/notificaciones_service.dart';
 import 'data/services/reporte_service.dart';
@@ -79,6 +80,8 @@ Future<void> main() async {
 
   final ServicioDeConectividad conectividad = ConectividadConPlus();
 
+  final ServicioDeCamara camara = CamaraConImagePicker();
+
   // Un solo bus para toda la app, creado acá e inyectado donde haga
   // falta. Es un Stream broadcast: lo escuchan varias pantallas.
   final BusDeEventos bus = BusDeEventos();
@@ -92,6 +95,7 @@ Future<void> main() async {
       notificaciones: notificaciones,
       tareas: tareas,
       conectividad: conectividad,
+      camara: camara,
       bus: bus,
       empezarEnElMapa: bienvenidaVista,
     ),
@@ -106,6 +110,7 @@ class EcoRutaApp extends StatelessWidget {
     required this.notificaciones,
     required this.tareas,
     required this.conectividad,
+    required this.camara,
     required this.bus,
     this.empezarEnElMapa = false,
   });
@@ -115,6 +120,7 @@ class EcoRutaApp extends StatelessWidget {
   final ServicioDeNotificaciones notificaciones;
   final ServicioDeTareas tareas;
   final ServicioDeConectividad conectividad;
+  final ServicioDeCamara camara;
   final BusDeEventos bus;
 
   /// Si hay que saltear la bienvenida porque el vecino ya la vio.
@@ -133,6 +139,7 @@ class EcoRutaApp extends StatelessWidget {
               notificaciones: notificaciones,
               tareas: tareas,
               conectividad: conectividad,
+              camara: camara,
               bus: bus,
             )
           : BienvenidaScreen(
@@ -141,6 +148,7 @@ class EcoRutaApp extends StatelessWidget {
               notificaciones: notificaciones,
               tareas: tareas,
               conectividad: conectividad,
+              camara: camara,
               bus: bus,
             ),
     );

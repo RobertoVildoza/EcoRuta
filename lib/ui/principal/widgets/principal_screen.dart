@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../data/preferencias/preferencias.dart';
 import '../../../data/repositories/reporte_repository.dart';
+import '../../../data/services/camara_service.dart';
 import '../../../data/services/conectividad_service.dart';
 import '../../../data/services/notificaciones_service.dart';
 import '../../../data/services/tareas_service.dart';
@@ -35,6 +36,7 @@ class PrincipalScreen extends StatefulWidget {
     required this.notificaciones,
     required this.tareas,
     required this.conectividad,
+    required this.camara,
     required this.bus,
     required this.preferencias,
   });
@@ -43,6 +45,7 @@ class PrincipalScreen extends StatefulWidget {
   final ServicioDeNotificaciones notificaciones;
   final ServicioDeTareas tareas;
   final ServicioDeConectividad conectividad;
+  final ServicioDeCamara camara;
   final BusDeEventos bus;
 
   /// Los valores sueltos que la app recuerda entre sesiones.
@@ -159,6 +162,7 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
           onReporteCargado: _irAMisReportes,
           onActualizar: _actualizarTodo,
           preferencias: widget.preferencias,
+          camara: widget.camara,
         ),
         ReportesScreen(viewModel: _reportesViewModel),
         AjustesScreen(

@@ -1,3 +1,4 @@
+import 'package:ecoruta/data/services/camara_service.dart';
 import 'package:ecoruta/data/services/ubicacion_service.dart';
 import 'package:ecoruta/domain/eventos.dart';
 import 'package:ecoruta/ui/core/mendoza.dart';
@@ -24,7 +25,10 @@ void main() {
 
     test('cuando sale bien, se queda con las coordenadas', () async {
       final ubicacion = UbicacionFalsa();
-      final vm = NuevoReporteViewModel(ubicacion: ubicacion);
+      final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
+        ubicacion: ubicacion,
+      );
 
       await vm.ubicarme();
 
@@ -37,7 +41,10 @@ void main() {
     });
 
     test('la ubicación tomada viaja al reporte', () async {
-      final vm = NuevoReporteViewModel(ubicacion: UbicacionFalsa());
+      final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
+        ubicacion: UbicacionFalsa(),
+      );
       vm.elegirTipo('Pozo o bache');
       await vm.ubicarme();
 
@@ -52,7 +59,10 @@ void main() {
     });
 
     test('tomar la ubicación alcanza para poder enviar', () async {
-      final vm = NuevoReporteViewModel(ubicacion: UbicacionFalsa());
+      final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
+        ubicacion: UbicacionFalsa(),
+      );
       vm.elegirTipo('Pozo o bache');
 
       // Sin dirección y sin ubicación, el formulario no deja pasar.
@@ -69,6 +79,7 @@ void main() {
 
     test('la coordenada se escribe con seis decimales', () async {
       final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
         ubicacion: UbicacionFalsa(
           resultado: const UbicacionObtenida(latitud: -32.89, longitud: -68.8),
         ),
@@ -83,7 +94,10 @@ void main() {
     });
 
     test('sin dirección escrita, la coordenada queda de dirección', () async {
-      final vm = NuevoReporteViewModel(ubicacion: UbicacionFalsa());
+      final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
+        ubicacion: UbicacionFalsa(),
+      );
       vm.elegirTipo('Pozo o bache');
       await vm.ubicarme();
 
@@ -97,7 +111,10 @@ void main() {
     });
 
     test('lo que escribió el vecino le gana a la coordenada', () async {
-      final vm = NuevoReporteViewModel(ubicacion: UbicacionFalsa());
+      final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
+        ubicacion: UbicacionFalsa(),
+      );
       vm.elegirTipo('Pozo o bache');
       await vm.ubicarme();
 
@@ -115,7 +132,10 @@ void main() {
     });
 
     test('sin ubicación el reporte se arma igual', () {
-      final vm = NuevoReporteViewModel(ubicacion: UbicacionFalsa());
+      final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
+        ubicacion: UbicacionFalsa(),
+      );
       vm.elegirTipo('Pozo o bache');
 
       final reporte = vm.crearReporte(direccion: 'Mitre 450', comentario: '');
@@ -139,6 +159,7 @@ void main() {
 
       for (final ResultadoDeUbicacion caso in casos) {
         final vm = NuevoReporteViewModel(
+          camara: const CamaraSimulada(),
           ubicacion: UbicacionFalsa(resultado: caso),
         );
 
@@ -167,6 +188,7 @@ void main() {
         NoSePudoUbicar(),
       ]) {
         final vm = NuevoReporteViewModel(
+          camara: const CamaraSimulada(),
           ubicacion: UbicacionFalsa(resultado: caso),
         );
         await vm.ubicarme();
@@ -178,6 +200,7 @@ void main() {
       }
 
       final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
         ubicacion: UbicacionFalsa(resultado: const PermisoNegadoParaSiempre()),
       );
       await vm.ubicarme();
@@ -193,7 +216,10 @@ void main() {
       final ubicacion = UbicacionFalsa(
         resultado: const PermisoNegadoParaSiempre(),
       );
-      final vm = NuevoReporteViewModel(ubicacion: ubicacion);
+      final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
+        ubicacion: ubicacion,
+      );
 
       await vm.ubicarme();
       expect(ubicacion.aperturasDeAjustes, 0);
@@ -208,7 +234,10 @@ void main() {
       final ubicacion = UbicacionFalsa(
         resultado: const PermisoNegadoParaSiempre(),
       );
-      final vm = NuevoReporteViewModel(ubicacion: ubicacion);
+      final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
+        ubicacion: ubicacion,
+      );
       await vm.ubicarme();
       expect(vm.necesitaAjustes, isTrue);
 
@@ -226,7 +255,10 @@ void main() {
     });
 
     test('olvidarUbicacion borra todo lo de la ubicación', () async {
-      final vm = NuevoReporteViewModel(ubicacion: UbicacionFalsa());
+      final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
+        ubicacion: UbicacionFalsa(),
+      );
       await vm.ubicarme();
       expect(vm.hayUbicacion, isTrue);
 
@@ -240,7 +272,10 @@ void main() {
     });
 
     test('mientras busca avisa que está buscando', () async {
-      final vm = NuevoReporteViewModel(ubicacion: UbicacionFalsa());
+      final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
+        ubicacion: UbicacionFalsa(),
+      );
       final anotados = <bool>[];
       vm.addListener(() => anotados.add(vm.buscandoUbicacion));
 
@@ -254,7 +289,10 @@ void main() {
     });
 
     test('ubicarme no explota si la pantalla ya se cerró', () async {
-      final vm = NuevoReporteViewModel(ubicacion: UbicacionFalsa());
+      final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
+        ubicacion: UbicacionFalsa(),
+      );
 
       final futuro = vm.ubicarme();
       vm.dispose(); // el vecino cerró el formulario mientras buscaba

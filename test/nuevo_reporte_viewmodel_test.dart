@@ -1,3 +1,4 @@
+import 'package:ecoruta/data/services/camara_service.dart';
 import 'package:ecoruta/domain/models/reporte.dart';
 import 'package:ecoruta/ui/nuevo_reporte/view_models/nuevo_reporte_viewmodel.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,14 +12,14 @@ import 'fakes.dart';
 void main() {
   group('validar', () {
     test('sin tipo elegido, pide el tipo', () {
-      final vm = NuevoReporteViewModel();
+      final vm = NuevoReporteViewModel(camara: const CamaraSimulada());
 
       expect(vm.validar('Av. San Martín 1240'), isNotNull);
       expect(vm.hayTipoElegido, isFalse);
     });
 
     test('con tipo pero sin dirección ni ubicación, pide el dónde', () {
-      final vm = NuevoReporteViewModel();
+      final vm = NuevoReporteViewModel(camara: const CamaraSimulada());
       vm.elegirTipo(tipoAccidente);
 
       // Solo que haya error, no el texto exacto: afirmar la redacción
@@ -29,7 +30,7 @@ void main() {
     });
 
     test('con tipo y dirección, no hay error', () {
-      final vm = NuevoReporteViewModel();
+      final vm = NuevoReporteViewModel(camara: const CamaraSimulada());
       vm.elegirTipo(tipoAccidente);
 
       expect(vm.validar('Mitre 100'), isNull);
@@ -38,7 +39,7 @@ void main() {
 
   group('tipo elegido', () {
     test('elegirTipo avisa a quien escucha', () {
-      final vm = NuevoReporteViewModel();
+      final vm = NuevoReporteViewModel(camara: const CamaraSimulada());
       var avisos = 0;
       vm.addListener(() => avisos++);
 
@@ -49,7 +50,7 @@ void main() {
     });
 
     test('esAccidente solo es cierto con el tipo del siniestro', () {
-      final vm = NuevoReporteViewModel();
+      final vm = NuevoReporteViewModel(camara: const CamaraSimulada());
 
       vm.elegirTipo('Pozo o bache');
       expect(vm.esAccidente, isFalse);
@@ -62,7 +63,10 @@ void main() {
   group('llamada al 911', () {
     test('marca el número que dice la política', () async {
       final discador = LlamadaFalsa();
-      final vm = NuevoReporteViewModel(llamadaService: discador);
+      final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
+        llamadaService: discador,
+      );
 
       final bool abrio = await vm.llamarAEmergencias();
 
@@ -73,6 +77,7 @@ void main() {
     test('si cambia la política, cambia el número marcado', () async {
       final discador = LlamadaFalsa();
       final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
         llamadaService: discador,
         politicas: const PoliticasFalsas(),
       );
@@ -85,6 +90,7 @@ void main() {
 
     test('si el sistema no abre el discador, devuelve false', () async {
       final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
         llamadaService: LlamadaFalsa(abre: false),
       );
 
@@ -93,6 +99,7 @@ void main() {
 
     test('donde no se puede llamar, no se ofrece el botón', () {
       final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
         capacidades: const CapacidadesFalsas(puedeLlamar: false),
       );
 
@@ -102,7 +109,7 @@ void main() {
 
   group('crearReporte', () {
     test('nace pendiente, sin número y sin zona', () {
-      final vm = NuevoReporteViewModel();
+      final vm = NuevoReporteViewModel(camara: const CamaraSimulada());
       vm.elegirTipo('Pozo o bache');
 
       final Reporte nuevo = vm.crearReporte(
@@ -118,7 +125,7 @@ void main() {
     });
 
     test('recorta los espacios de lo que escribió el vecino', () {
-      final vm = NuevoReporteViewModel();
+      final vm = NuevoReporteViewModel(camara: const CamaraSimulada());
       vm.elegirTipo('Pozo o bache');
 
       final Reporte nuevo = vm.crearReporte(

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../data/preferencias/preferencias.dart';
+import '../../../data/services/camara_service.dart';
 import '../../../data/services/llamada_service.dart';
 import '../../../data/services/ubicacion_service.dart';
 import '../../../domain/models/borrador.dart';
@@ -26,17 +27,23 @@ class NuevoReporteViewModel extends ChangeNotifier {
     Capacidades capacidades = const Capacidades(),
     Politicas politicas = const Politicas(),
     ServicioDeUbicacion ubicacion = const UbicacionConGeolocator(),
+    // Sin valor por defecto a propósito: con una simulada, olvidarse de
+    // inyectar la real dejaría la app andando con un botón que no abre
+    // nada. Que no compile es mejor que fallar sin aviso.
+    required ServicioDeCamara camara,
     Preferencias? preferencias,
   }) : _llamadaService = llamadaService,
        _capacidades = capacidades,
        _politicas = politicas,
        _ubicacion = ubicacion,
+       _camara = camara,
        _preferencias = preferencias;
 
   final LlamadaService _llamadaService;
   final Capacidades _capacidades;
   final Politicas _politicas;
   final ServicioDeUbicacion _ubicacion;
+  final ServicioDeCamara _camara;
   final Preferencias? _preferencias;
 
   bool _descartado = false;
@@ -192,6 +199,53 @@ class NuevoReporteViewModel extends ChangeNotifier {
     _mensajeDeUbicacion = null;
     _necesitaAjustes = false;
     _avisar();
+  }
+
+  // La foto
+
+  Uint8List? _foto;
+  Uint8List? get foto => _foto;
+
+  bool get hayFoto => _foto != null;
+
+  bool _sacandoFoto = false;
+  bool get sacandoFoto => _sacandoFoto;
+
+  /// Qué contarle al vecino si la foto falló. Null si no hay nada que
+  /// decir.
+  String? _mensajeDeFoto;
+  String? get mensajeDeFoto => _mensajeDeFoto;
+
+  /// Le pide una foto al sistema y la guarda para el reporte.
+  ///
+  /// Si el vecino cancela, o si la cámara falla, la foto anterior se
+  /// queda: perder la que ya tenía por un intento fallido sería peor que
+  /// no haber intentado.
+  Future<ResultadoDeFoto> sacarFoto() async {
+    _sacandoFoto = true;
+    _mensajeDeFoto = null;
+    _avisar();
+
+    final ResultadoDeFoto resultado = await _camara.sacarFoto();
+
+    switch (resultado) {
+      case FotoTomada(:final bytes):
+        _foto = bytes;
+
+      case SinFoto():
+        // Cancelar no es un error: no hay nada que mostrar.
+        break;
+
+      case NoSePudoSacarFoto():
+        // El detalle queda en la consola, no se le muestra al vecino.
+        _mensajeDeFoto =
+            'No pudimos sacar la foto. Probá de nuevo; la foto es '
+            'opcional.';
+    }
+
+    _sacandoFoto = false;
+    _avisar();
+    return resultado;
   }
 
   // El borrador
