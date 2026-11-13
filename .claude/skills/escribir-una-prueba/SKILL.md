@@ -58,9 +58,17 @@ usa `sqflite_common_ffi` e `inMemoryDatabasePath`. Funciona porque
 `abrirBaseEcoRuta` recibe la `DatabaseFactory` por parámetro: esa es la
 costura, no la toques.
 
-**Nada de red, nada de emulador, nada de levantar pantalla.** Si una
-prueba necesita alguna de esas tres cosas, está probando el framework y
-no la lógica.
+**Sin red y sin emulador, nunca.** Si una prueba necesita alguna de las
+dos, no está probando nuestra lógica.
+
+**Sin levantar pantalla, salvo que lo que se prueba viva en el árbol de
+widgets.** Las pruebas de la lógica no abren pantallas: si para probar
+una regla hace falta una, la regla está en el lugar equivocado. Las de
+widget son para lo que solo existe ahí: que un toque no explote, que
+cada estado dibuje lo que corresponde, que un diálogo aparezca y lo que
+el usuario elige llegue al ViewModel. Tres de los ocho errores que
+encontramos usando la app estaban en el árbol y ninguna prueba unitaria
+podía verlos.
 
 **Para comparar `double`, `closeTo` y no `==`.** Dos cuentas
 algebraicamente iguales no dan el mismo resultado en punto flotante.

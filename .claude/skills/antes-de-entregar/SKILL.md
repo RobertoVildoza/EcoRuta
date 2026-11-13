@@ -39,7 +39,7 @@ tests. De ahí salió la regla.
 
 ## El recuento de pruebas
 
-Al día de hoy son **191**. Si el número bajó sin que se hayan borrado
+Al día de hoy son **201**. Si el número bajó sin que se hayan borrado
 pruebas a propósito, algo se rompió: una prueba que no corre no es una
 prueba que pasa.
 

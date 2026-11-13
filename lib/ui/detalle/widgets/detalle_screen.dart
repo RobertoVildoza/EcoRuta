@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../domain/models/reporte.dart';
 import '../../core/formato.dart';
+import '../../core/foto_no_disponible.dart';
 import '../../core/tema.dart';
 import '../../reportes/widgets/chip_estado.dart';
 
@@ -78,14 +79,14 @@ class _Encabezado extends StatelessWidget {
             height: 190,
             width: double.infinity,
             child: reporte.foto == null
-                ? const _SinFoto()
+                ? const FotoNoDisponible(mensaje: 'Sin foto')
                 : Image.memory(
                     reporte.foto!,
                     fit: BoxFit.cover,
                     // Si los bytes no se pueden decodificar, se ve lo mismo
                     // que sin foto y no un ícono de imagen rota.
                     errorBuilder: (context, error, stackTrace) =>
-                        const _SinFoto(),
+                        const FotoNoDisponible(mensaje: 'Sin foto'),
                   ),
           ),
           // Degradado para que el texto blanco se lea sobre cualquier foto.
@@ -243,31 +244,6 @@ class _PasoSeguimiento extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// El lugar de la foto cuando el reporte no tiene una.
-///
-/// Es el caso de casi todos los reportes: se ve como un estado normal, con
-/// el mismo alto que la foto para que el título no salte de lugar.
-class _SinFoto extends StatelessWidget {
-  const _SinFoto();
-
-  @override
-  Widget build(BuildContext context) {
-    return const ColoredBox(
-      color: grisFoto,
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.image_not_supported_outlined, color: gris, size: 32),
-            SizedBox(height: 6),
-            Text('Sin foto', style: TextStyle(color: gris)),
-          ],
-        ),
-      ),
     );
   }
 }

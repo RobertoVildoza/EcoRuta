@@ -8,6 +8,7 @@ import '../../../domain/eventos.dart';
 import '../../../domain/models/borrador.dart';
 import '../../../domain/models/reporte.dart';
 import '../../core/dialogos.dart';
+import '../../core/foto_no_disponible.dart';
 import '../../core/tema.dart';
 import '../view_models/nuevo_reporte_viewmodel.dart';
 
@@ -436,6 +437,16 @@ class _BloqueDeFoto extends StatelessWidget {
               width: double.infinity,
               fit: BoxFit.cover,
               semanticLabel: 'Foto del problema',
+              // prepararFoto devuelve los bytes sin tocar si no los puede
+              // decodificar: sin esto, unos bytes corruptos rompen la
+              // vista previa. Es el mismo criterio que el detalle.
+              errorBuilder: (context, error, stackTrace) => const SizedBox(
+                height: 200,
+                width: double.infinity,
+                child: FotoNoDisponible(
+                  mensaje: 'No pudimos leer esa foto.\nSacala de nuevo.',
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 6),
