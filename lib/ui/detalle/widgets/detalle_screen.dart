@@ -22,39 +22,41 @@ class DetalleScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(_titulo)),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _Encabezado(reporte: reporte),
-            if (reporte.dadoDeBaja) _AvisoDeBaja(motivo: reporte.motivoBaja),
-            if (reporte.descripcion.isNotEmpty) ...[
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _Encabezado(reporte: reporte),
+              if (reporte.dadoDeBaja) _AvisoDeBaja(motivo: reporte.motivoBaja),
+              if (reporte.descripcion.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                Text(
+                  '"${reporte.descripcion}"',
+                  style: const TextStyle(fontSize: 15, height: 1.4),
+                ),
+              ],
               const SizedBox(height: 18),
-              Text(
-                '"${reporte.descripcion}"',
-                style: const TextStyle(fontSize: 15, height: 1.4),
+              _Fechas(reporte: reporte, dias: dias),
+              const SizedBox(height: 20),
+              const Divider(color: borde),
+              const SizedBox(height: 12),
+              const Text(
+                'Seguimiento',
+                style: TextStyle(fontWeight: FontWeight.w600),
               ),
+              const SizedBox(height: 12),
+              // .index es la posición en el enum: así se sabe qué pasos ya
+              // ocurrieron y cuáles faltan.
+              for (final EstadoReporte estado in EstadoReporte.values)
+                _PasoSeguimiento(
+                  estado: estado,
+                  cumplido: estado.index <= reporte.estado.index,
+                  actual: estado == reporte.estado,
+                ),
             ],
-            const SizedBox(height: 18),
-            _Fechas(reporte: reporte, dias: dias),
-            const SizedBox(height: 20),
-            const Divider(color: borde),
-            const SizedBox(height: 12),
-            const Text(
-              'Seguimiento',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 12),
-            // .index es la posición en el enum: así se sabe qué pasos ya
-            // ocurrieron y cuáles faltan.
-            for (final EstadoReporte estado in EstadoReporte.values)
-              _PasoSeguimiento(
-                estado: estado,
-                cumplido: estado.index <= reporte.estado.index,
-                actual: estado == reporte.estado,
-              ),
-          ],
+          ),
         ),
       ),
     );

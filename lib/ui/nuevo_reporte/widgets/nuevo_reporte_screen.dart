@@ -195,84 +195,88 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Nuevo reporte')),
-      body: ListenableBuilder(
-        listenable: _viewModel,
-        builder: (context, _) {
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('¿Qué tipo de problema es?', style: estiloTitulo),
-                const SizedBox(height: 6),
-                const Text(
-                  'Solo el tipo y la ubicación son obligatorios.',
-                  style: estiloSecundario,
-                ),
-                const SizedBox(height: 16),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    for (final String tipo in tiposDeIncidente)
-                      ChoiceChip(
-                        label: Text(tipo),
-                        selected: _viewModel.tipo == tipo,
-                        onSelected: (_) => _elegir(tipo),
-                      ),
-                  ],
-                ),
-                if (_viewModel.esAccidente)
-                  _AvisoEmergencia(
-                    numero: _viewModel.numeroDeEmergencias,
-                    puedeLlamar: _viewModel.puedeLlamar,
-                    onLlamar: _llamar,
+      // SafeArea envuelve el body y no el Scaffold: sin él, la barra de
+      // navegación del sistema tapa el botón de enviar, que es lo último.
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: _viewModel,
+          builder: (context, _) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('¿Qué tipo de problema es?', style: estiloTitulo),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Solo el tipo y la ubicación son obligatorios.',
+                    style: estiloSecundario,
                   ),
-                const SizedBox(height: 20),
-                TextField(
-                  controller: _direccion,
-                  decoration: const InputDecoration(
-                    labelText: 'Ubicación (calle y altura)',
-                    hintText: 'Ej.: Av. San Martín 1240',
-                    helperText: 'Escribila, o tomala del GPS acá abajo',
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      for (final String tipo in tiposDeIncidente)
+                        ChoiceChip(
+                          label: Text(tipo),
+                          selected: _viewModel.tipo == tipo,
+                          onSelected: (_) => _elegir(tipo),
+                        ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 10),
-                _BloqueDeUbicacion(
-                  viewModel: _viewModel,
-                  // El ViewModel avisa al empezar y al terminar, así que
-                  // la pantalla se redibuja sola: no hay nada que
-                  // esperar acá, y `unawaited` lo deja escrito.
-                  onUbicarme: () => unawaited(_ubicarme()),
-                  onQuitar: _quitarUbicacion,
-                  onAbrirAjustes: _abrirAjustes,
-                ),
-                const SizedBox(height: 16),
-                _BloqueDeFoto(
-                  viewModel: _viewModel,
-                  // Igual que con la ubicación: el ViewModel avisa al
-                  // empezar y al terminar, no hay nada que esperar acá.
-                  onSacarFoto: () => unawaited(_viewModel.sacarFoto()),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _comentario,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Comentario (opcional)',
-                    hintText: 'Ej.: el pozo ocupa medio carril',
+                  if (_viewModel.esAccidente)
+                    _AvisoEmergencia(
+                      numero: _viewModel.numeroDeEmergencias,
+                      puedeLlamar: _viewModel.puedeLlamar,
+                      onLlamar: _llamar,
+                    ),
+                  const SizedBox(height: 20),
+                  TextField(
+                    controller: _direccion,
+                    decoration: const InputDecoration(
+                      labelText: 'Ubicación (calle y altura)',
+                      hintText: 'Ej.: Av. San Martín 1240',
+                      helperText: 'Escribila, o tomala del GPS acá abajo',
+                    ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                ElevatedButton.icon(
-                  onPressed: _enviar,
-                  icon: const Icon(Icons.send),
-                  label: const Text('Enviar reporte'),
-                ),
-              ],
-            ),
-          );
-        },
+                  const SizedBox(height: 10),
+                  _BloqueDeUbicacion(
+                    viewModel: _viewModel,
+                    // El ViewModel avisa al empezar y al terminar, así que
+                    // la pantalla se redibuja sola: no hay nada que
+                    // esperar acá, y `unawaited` lo deja escrito.
+                    onUbicarme: () => unawaited(_ubicarme()),
+                    onQuitar: _quitarUbicacion,
+                    onAbrirAjustes: _abrirAjustes,
+                  ),
+                  const SizedBox(height: 16),
+                  _BloqueDeFoto(
+                    viewModel: _viewModel,
+                    // Igual que con la ubicación: el ViewModel avisa al
+                    // empezar y al terminar, no hay nada que esperar acá.
+                    onSacarFoto: () => unawaited(_viewModel.sacarFoto()),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _comentario,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Comentario (opcional)',
+                      hintText: 'Ej.: el pozo ocupa medio carril',
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton.icon(
+                    onPressed: _enviar,
+                    icon: const Icon(Icons.send),
+                    label: const Text('Enviar reporte'),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }

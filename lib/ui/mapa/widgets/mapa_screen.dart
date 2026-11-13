@@ -110,34 +110,37 @@ class MapaScreen extends StatelessWidget {
 
     showModalBottomSheet<void>(
       context: context,
-      builder: (context) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(iconoTipo[punto.tipo], color: color, size: 18),
-                const SizedBox(width: 6),
-                Text(
-                  nombreTipo[punto.tipo]!,
-                  style: TextStyle(color: color, fontWeight: FontWeight.w600),
+      // La hoja no respeta la barra de navegación por sí sola.
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(iconoTipo[punto.tipo], color: color, size: 18),
+                  const SizedBox(width: 6),
+                  Text(
+                    nombreTipo[punto.tipo]!,
+                    style: TextStyle(color: color, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(punto.titulo, style: estiloTitulo),
+              const SizedBox(height: 4),
+              Text(punto.detalle, style: estiloSecundario),
+              if (punto.programado) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Programado: todavía no está vigente.',
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ],
-            ),
-            const SizedBox(height: 8),
-            Text(punto.titulo, style: estiloTitulo),
-            const SizedBox(height: 4),
-            Text(punto.detalle, style: estiloSecundario),
-            if (punto.programado) ...[
-              const SizedBox(height: 12),
-              const Text(
-                'Programado: todavía no está vigente.',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
             ],
-          ],
+          ),
         ),
       ),
     );
