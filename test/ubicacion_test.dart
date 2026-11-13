@@ -30,6 +30,7 @@ void main() {
         ubicacion: ubicacion,
       );
 
+      await vm.habilitarUbicacion();
       await vm.ubicarme();
 
       expect(ubicacion.pedidos, 1);
@@ -46,6 +47,7 @@ void main() {
         ubicacion: UbicacionFalsa(),
       );
       vm.elegirTipo('Pozo o bache');
+      await vm.habilitarUbicacion();
       await vm.ubicarme();
 
       final reporte = vm.crearReporte(direccion: 'Mitre 450', comentario: '');
@@ -68,6 +70,7 @@ void main() {
       // Sin dirección y sin ubicación, el formulario no deja pasar.
       expect(vm.validar(''), isNotNull);
 
+      await vm.habilitarUbicacion();
       await vm.ubicarme();
 
       // Con la ubicación tomada, sí: pedirle además que escriba la
@@ -86,6 +89,7 @@ void main() {
       );
 
       expect(vm.ubicacionComoTexto, isNull);
+      await vm.habilitarUbicacion();
       await vm.ubicarme();
 
       expect(vm.ubicacionComoTexto, '-32.890000, -68.800000');
@@ -99,6 +103,7 @@ void main() {
         ubicacion: UbicacionFalsa(),
       );
       vm.elegirTipo('Pozo o bache');
+      await vm.habilitarUbicacion();
       await vm.ubicarme();
 
       final reporte = vm.crearReporte(direccion: '', comentario: '');
@@ -116,6 +121,7 @@ void main() {
         ubicacion: UbicacionFalsa(),
       );
       vm.elegirTipo('Pozo o bache');
+      await vm.habilitarUbicacion();
       await vm.ubicarme();
 
       final reporte = vm.crearReporte(
@@ -163,6 +169,7 @@ void main() {
           ubicacion: UbicacionFalsa(resultado: caso),
         );
 
+        await vm.habilitarUbicacion();
         await vm.ubicarme();
 
         // Ninguno deja coordenadas a medias...
@@ -191,6 +198,7 @@ void main() {
           camara: const CamaraSimulada(),
           ubicacion: UbicacionFalsa(resultado: caso),
         );
+        await vm.habilitarUbicacion();
         await vm.ubicarme();
 
         // En estos tres, volver a tocar el botón puede funcionar.
@@ -203,6 +211,7 @@ void main() {
         camara: const CamaraSimulada(),
         ubicacion: UbicacionFalsa(resultado: const PermisoNegadoParaSiempre()),
       );
+      await vm.habilitarUbicacion();
       await vm.ubicarme();
 
       // Acá sí: Android ya no vuelve a mostrar el cuadro, así que la
@@ -221,6 +230,7 @@ void main() {
         ubicacion: ubicacion,
       );
 
+      await vm.habilitarUbicacion();
       await vm.ubicarme();
       expect(ubicacion.aperturasDeAjustes, 0);
 
@@ -238,6 +248,7 @@ void main() {
         camara: const CamaraSimulada(),
         ubicacion: ubicacion,
       );
+      await vm.habilitarUbicacion();
       await vm.ubicarme();
       expect(vm.necesitaAjustes, isTrue);
 
@@ -246,6 +257,7 @@ void main() {
         latitud: -32.89,
         longitud: -68.84,
       );
+      await vm.habilitarUbicacion();
       await vm.ubicarme();
 
       expect(vm.hayUbicacion, isTrue);
@@ -259,6 +271,7 @@ void main() {
         camara: const CamaraSimulada(),
         ubicacion: UbicacionFalsa(),
       );
+      await vm.habilitarUbicacion();
       await vm.ubicarme();
       expect(vm.hayUbicacion, isTrue);
 
@@ -276,6 +289,7 @@ void main() {
         camara: const CamaraSimulada(),
         ubicacion: UbicacionFalsa(),
       );
+      await vm.habilitarUbicacion();
       final anotados = <bool>[];
       vm.addListener(() => anotados.add(vm.buscandoUbicacion));
 
@@ -294,6 +308,7 @@ void main() {
         ubicacion: UbicacionFalsa(),
       );
 
+      await vm.habilitarUbicacion();
       final futuro = vm.ubicarme();
       vm.dispose(); // el vecino cerró el formulario mientras buscaba
 

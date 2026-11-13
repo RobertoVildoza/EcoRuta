@@ -42,6 +42,22 @@ class ReporteCambioDeEstado extends EventoDeApp {
   final Reporte reporte;
 }
 
+/// Las funciones del teléfono que el vecino puede autorizar o no.
+enum FuncionDePrivacidad { camara, ubicacion }
+
+/// El vecino cambió si la app puede usar la cámara o la ubicación.
+///
+/// Lo publica quien guarda la preferencia (el formulario, cuando el vecino
+/// acepta el diálogo; Ajustes, cuando mueve el interruptor) y lo escucha
+/// el resto. Ajustes vive en un IndexedStack y lee las preferencias una
+/// sola vez: sin este aviso su interruptor quedaría con un valor viejo.
+class PrivacidadCambio extends EventoDeApp {
+  const PrivacidadCambio(this.funcion, {required this.activada});
+
+  final FuncionDePrivacidad funcion;
+  final bool activada;
+}
+
 class BusDeEventos {
   // broadcast y no StreamController() a secas: un controlador común
   // admite UN solo oyente, y acá escuchan varias pantallas. Con el

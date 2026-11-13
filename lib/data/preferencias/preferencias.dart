@@ -31,6 +31,8 @@ class Preferencias {
   static const String claveBorradorTipo = 'borrador_tipo';
   static const String claveBorradorDireccion = 'borrador_direccion';
   static const String claveBorradorComentario = 'borrador_comentario';
+  static const String claveCamara = 'camara_activada';
+  static const String claveUbicacion = 'ubicacion_activada';
 
   /// Las claves que son nuestras.
   ///
@@ -44,6 +46,8 @@ class Preferencias {
     claveBorradorTipo,
     claveBorradorDireccion,
     claveBorradorComentario,
+    claveCamara,
+    claveUbicacion,
   };
 
   // Avisos
@@ -79,6 +83,32 @@ class Preferencias {
 
   Future<void> guardarPermisoDeAvisos(bool concedido) =>
       _prefs.setBool(claveAvisosPermiso, concedido);
+
+  // Cámara y ubicación
+
+  /// Si el vecino autorizó que EcoRuta use la cámara.
+  ///
+  /// Es una preferencia de la app, no el permiso del sistema: el sistema
+  /// tiene el suyo y es independiente.
+  ///
+  /// Arranca APAGADA a propósito, por el mismo criterio que los avisos: la
+  /// app no usa la cámara hasta que el vecino lo autoriza. Y la
+  /// autorización se pide en contexto, en el momento de sacar la foto, no
+  /// al abrir la app: ahí el vecino sabe para qué se la pedimos.
+  Future<bool> camaraActivada() async =>
+      await _prefs.getBool(claveCamara) ?? false;
+
+  Future<void> guardarCamara(bool activada) =>
+      _prefs.setBool(claveCamara, activada);
+
+  /// Si el vecino autorizó que EcoRuta use su ubicación.
+  ///
+  /// Arranca APAGADA y se pide en contexto, igual que [camaraActivada].
+  Future<bool> ubicacionActivada() async =>
+      await _prefs.getBool(claveUbicacion) ?? false;
+
+  Future<void> guardarUbicacion(bool activada) =>
+      _prefs.setBool(claveUbicacion, activada);
 
   // Bienvenida
 

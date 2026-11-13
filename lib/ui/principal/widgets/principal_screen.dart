@@ -163,6 +163,7 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
           onActualizar: _actualizarTodo,
           preferencias: widget.preferencias,
           camara: widget.camara,
+          bus: widget.bus,
         ),
         ReportesScreen(viewModel: _reportesViewModel),
         AjustesScreen(
@@ -171,6 +172,7 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
           preferencias: widget.preferencias,
           notificaciones: widget.notificaciones,
           tareas: widget.tareas,
+          bus: widget.bus,
         ),
       ],
     );

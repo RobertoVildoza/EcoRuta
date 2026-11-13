@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../data/preferencias/preferencias.dart';
 import '../../../data/services/notificaciones_service.dart';
 import '../../../data/services/tareas_service.dart';
+import '../../../domain/eventos.dart';
 
 // VIEWMODEL de Ajustes.
 //
@@ -16,13 +19,20 @@ class AjustesViewModel extends ChangeNotifier {
     required Preferencias preferencias,
     required ServicioDeNotificaciones notificaciones,
     required ServicioDeTareas tareas,
+    BusDeEventos? bus,
   }) : _preferencias = preferencias,
        _notificaciones = notificaciones,
-       _tareas = tareas;
+       _tareas = tareas,
+       _bus = bus {
+    _escucharElBus();
+  }
 
   final Preferencias _preferencias;
   final ServicioDeNotificaciones _notificaciones;
   final ServicioDeTareas _tareas;
+  final BusDeEventos? _bus;
+
+  StreamSubscription<PrivacidadCambio>? _suscripcion;
 
   // Apagado hasta que `cargar()` lea la preferencia guardada. Si el
   // valor inicial fuera `true`, el interruptor se vería un instante en
@@ -40,12 +50,48 @@ class AjustesViewModel extends ChangeNotifier {
   /// reportes se ve adentro de la app, el aviso es un extra.
   bool get faltaElPermiso => _avisosActivados && !_hayPermiso;
 
+  // Apagadas hasta que `cargar()` lea lo guardado, por la misma razón que
+  // los avisos.
+  bool _camaraActivada = false;
+  bool get camaraActivada => _camaraActivada;
+
+  bool _ubicacionActivada = false;
+  bool get ubicacionActivada => _ubicacionActivada;
+
   bool _descartado = false;
 
   @override
   void dispose() {
     _descartado = true;
+    // Toda suscripción que se abre, se cierra.
+    _suscripcion?.cancel();
     super.dispose();
+  }
+
+  /// Ajustes vive en un IndexedStack y lee las preferencias una sola vez:
+  /// si el vecino autoriza la cámara desde el formulario, la copia de
+  /// acá queda vieja. El bus es lo que la actualiza.
+  void _escucharElBus() {
+    _suscripcion = _bus?.de<PrivacidadCambio>().listen(
+      _alCambiarLaPrivacidad,
+      onError: (Object _) {},
+    );
+  }
+
+  /// Si el valor que llega ya es el que tenemos, no se avisa: es el mismo
+  /// criterio del `.distinct()` de conectividad_service.dart, no anunciar
+  /// un cambio que no es un cambio. Pasa, por ejemplo, con el eco de lo
+  /// que este mismo ViewModel publicó.
+  void _alCambiarLaPrivacidad(PrivacidadCambio evento) {
+    switch (evento.funcion) {
+      case FuncionDePrivacidad.camara:
+        if (_camaraActivada == evento.activada) return;
+        _camaraActivada = evento.activada;
+      case FuncionDePrivacidad.ubicacion:
+        if (_ubicacionActivada == evento.activada) return;
+        _ubicacionActivada = evento.activada;
+    }
+    _avisar();
   }
 
   void _avisar() {
@@ -54,8 +100,30 @@ class AjustesViewModel extends ChangeNotifier {
 
   Future<void> cargar() async {
     _avisosActivados = await _preferencias.avisosActivados();
+    _camaraActivada = await _preferencias.camaraActivada();
+    _ubicacionActivada = await _preferencias.ubicacionActivada();
     _hayPermiso = await _notificaciones.hayPermiso();
     _avisar();
+  }
+
+  /// Apagar la cámara no pide nada; encenderla tampoco: el diálogo del
+  /// sistema, si hace falta, sale recién al sacar la foto.
+  Future<void> cambiarCamara(bool activada) async {
+    _camaraActivada = activada;
+    _avisar();
+    await _preferencias.guardarCamara(activada);
+    _bus?.publicar(
+      PrivacidadCambio(FuncionDePrivacidad.camara, activada: activada),
+    );
+  }
+
+  Future<void> cambiarUbicacion(bool activada) async {
+    _ubicacionActivada = activada;
+    _avisar();
+    await _preferencias.guardarUbicacion(activada);
+    _bus?.publicar(
+      PrivacidadCambio(FuncionDePrivacidad.ubicacion, activada: activada),
+    );
   }
 
   /// Guarda la preferencia y, si se activó, pide el permiso.

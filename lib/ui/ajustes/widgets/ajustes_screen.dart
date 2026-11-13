@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../data/preferencias/preferencias.dart';
 import '../../../data/services/notificaciones_service.dart';
 import '../../../data/services/tareas_service.dart';
-import '../../../plataforma/capacidades.dart';
+import '../../../domain/eventos.dart';
 import '../../core/dialogos.dart';
 import '../../core/tema.dart';
 import '../../reportes/view_models/reportes_viewmodel.dart';
@@ -15,10 +15,6 @@ import '../view_models/ajustes_viewmodel.dart';
 ///
 /// Es StatefulWidget porque arma y descarta su propio ViewModel, que es
 /// el que guarda la preferencia de avisos y pide el permiso.
-///
-/// Recibe las capacidades por constructor para no preguntar nunca por la
-/// plataforma: lo único que necesita saber es si el sistema va a mostrar
-/// un diálogo de permiso o no.
 class AjustesScreen extends StatefulWidget {
   const AjustesScreen({
     super.key,
@@ -27,7 +23,7 @@ class AjustesScreen extends StatefulWidget {
     required this.preferencias,
     required this.notificaciones,
     required this.tareas,
-    this.capacidades = const Capacidades(),
+    required this.bus,
   });
 
   final ReportesViewModel viewModel;
@@ -35,7 +31,7 @@ class AjustesScreen extends StatefulWidget {
   final Preferencias preferencias;
   final ServicioDeNotificaciones notificaciones;
   final ServicioDeTareas tareas;
-  final Capacidades capacidades;
+  final BusDeEventos bus;
 
   @override
   State<AjustesScreen> createState() => _AjustesScreenState();
@@ -46,6 +42,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
     preferencias: widget.preferencias,
     notificaciones: widget.notificaciones,
     tareas: widget.tareas,
+    bus: widget.bus,
   );
 
   @override
@@ -113,15 +110,6 @@ class _AjustesScreenState extends State<AjustesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Decir "se pide al usar" donde el sistema no pide nada sería
-    // mentira: el texto sale de las capacidades, no de la plataforma.
-    final Widget avisoDePermiso = Text(
-      widget.capacidades.requiereDialogoDePermiso
-          ? 'Se pide al usar'
-          : 'No se pide acá',
-      style: const TextStyle(color: gris, fontSize: 12),
-    );
-
     return Scaffold(
       appBar: AppBar(title: const Text('Ajustes')),
       // SafeArea envuelve el body, no el Scaffold: así el contenido no
@@ -132,39 +120,6 @@ class _AjustesScreenState extends State<AjustesScreen> {
           builder: (context, _) {
             return ListView(
               children: [
-                const _TituloSeccion('Permisos'),
-                ListTile(
-                  leading: const Icon(Icons.location_on_outlined),
-                  title: const Text('Ubicación'),
-                  subtitle: const Text(
-                    'Se usa solo mientras cargás un reporte',
-                  ),
-                  trailing: avisoDePermiso,
-                  onTap: () => informar(
-                    context,
-                    'Permiso de ubicación',
-                    'Lo usamos para marcar dónde está el problema que '
-                        'reportás. Se pide la primera vez que cargás un '
-                        'reporte y no se guarda tu ubicación cuando cerrás '
-                        'la app.\n\nSi no lo das, podés escribir la calle y '
-                        'la altura a mano.',
-                  ),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.photo_camera_outlined),
-                  title: const Text('Cámara'),
-                  subtitle: const Text(
-                    'Se usa solo para la foto del incidente',
-                  ),
-                  trailing: avisoDePermiso,
-                  onTap: () => informar(
-                    context,
-                    'Permiso de cámara',
-                    'La foto ayuda al área municipal a entender qué pasa y '
-                        'a resolverlo más rápido.\n\nEs opcional: el permiso '
-                        'se pide recién cuando elegís sacar una.',
-                  ),
-                ),
                 const _TituloSeccion('Avisos'),
                 SwitchListTile(
                   secondary: const Icon(Icons.notifications_outlined),
@@ -194,6 +149,32 @@ class _AjustesScreenState extends State<AjustesScreen> {
                     ),
                   ),
                 const _TituloSeccion('Privacidad y datos'),
+                // Si están apagados, el formulario pregunta antes de usar
+                // la cámara o la ubicación.
+                SwitchListTile(
+                  secondary: const Icon(Icons.photo_camera_outlined),
+                  title: const Text('Usar la cámara'),
+                  subtitle: Text(
+                    _ajustes.camaraActivada
+                        ? 'Para sacar la foto del incidente. La foto es '
+                              'opcional'
+                        : 'Apagada: te preguntamos antes de usarla',
+                  ),
+                  value: _ajustes.camaraActivada,
+                  onChanged: _ajustes.cambiarCamara,
+                ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.my_location),
+                  title: const Text('Usar la ubicación'),
+                  subtitle: Text(
+                    _ajustes.ubicacionActivada
+                        ? 'Para marcar dónde está el problema. No la '
+                              'guardamos al cerrar la app'
+                        : 'Apagada: te preguntamos antes de usarla',
+                  ),
+                  value: _ajustes.ubicacionActivada,
+                  onChanged: _ajustes.cambiarUbicacion,
+                ),
                 ListTile(
                   leading: const Icon(Icons.privacy_tip_outlined),
                   title: const Text('Aviso de privacidad'),

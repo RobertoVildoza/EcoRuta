@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../data/preferencias/preferencias.dart';
 import '../../../data/services/camara_service.dart';
+import '../../../domain/eventos.dart';
 import '../../../domain/models/borrador.dart';
 import '../../../domain/models/reporte.dart';
 import '../../core/dialogos.dart';
@@ -20,10 +21,14 @@ class NuevoReporteScreen extends StatefulWidget {
     super.key,
     required this.preferencias,
     required this.camara,
+    required this.bus,
   });
 
   final Preferencias preferencias;
   final ServicioDeCamara camara;
+
+  /// Para avisarle a Ajustes cuando el vecino autoriza algo acá.
+  final BusDeEventos bus;
 
   @override
   State<NuevoReporteScreen> createState() => _NuevoReporteScreenState();
@@ -36,6 +41,7 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
   late final NuevoReporteViewModel _viewModel = NuevoReporteViewModel(
     preferencias: widget.preferencias,
     camara: widget.camara,
+    bus: widget.bus,
   );
 
   /// Escucha el ciclo de vida de la app, no el del widget.
@@ -55,6 +61,7 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
     // initState no puede ser async, así que la lectura sale y avisa
     // cuando termina. `unawaited` lo deja dicho en el código.
     unawaited(_restaurarBorrador());
+    unawaited(_viewModel.cargarAutorizaciones());
   }
 
   @override
@@ -140,6 +147,16 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
   /// había escrito algo, no se lo pisamos: lo que él sabe del lugar
   /// vale más que un par de números.
   Future<void> _ubicarme() async {
+    final bool puede = await _autorizado(
+      yaActivada: _viewModel.ubicacionActivada,
+      titulo: '¿Permitir que EcoRuta use tu ubicación?',
+      texto:
+          'La usamos para marcar dónde está el problema. No se guarda '
+          'cuando cerrás la app, y lo podés cambiar en Ajustes.',
+      habilitar: _viewModel.habilitarUbicacion,
+    );
+    if (!puede) return;
+
     await _viewModel.ubicarme();
 
     // Después de un await, verificar que la pantalla siga abierta.
@@ -158,6 +175,47 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
       _direccion.clear();
     }
     _viewModel.olvidarUbicacion();
+  }
+
+  /// Pregunta si se puede usar la cámara o la ubicación, en el momento de
+  /// usarla. Devuelve `true` si ya estaba autorizada o si el vecino acaba
+  /// de aceptar; en ese caso la preferencia queda guardada.
+  ///
+  /// La pregunta vive acá y no en el ViewModel porque necesita un
+  /// BuildContext.
+  Future<bool> _autorizado({
+    required bool yaActivada,
+    required String titulo,
+    required String texto,
+    required Future<void> Function() habilitar,
+  }) async {
+    if (yaActivada) return true;
+
+    final bool acepto = await confirmar(
+      context,
+      titulo,
+      texto,
+      'Permitir',
+      rechazo: 'Ahora no',
+    );
+    if (!acepto || !mounted) return false;
+
+    await habilitar();
+    return mounted;
+  }
+
+  Future<void> _sacarFoto() async {
+    final bool puede = await _autorizado(
+      yaActivada: _viewModel.camaraActivada,
+      titulo: '¿Permitir que EcoRuta use la cámara?',
+      texto:
+          'La foto ayuda al área municipal a entender qué pasa. Es '
+          'opcional, y lo podés cambiar en Ajustes.',
+      habilitar: _viewModel.habilitarCamara,
+    );
+    if (!puede) return;
+
+    await _viewModel.sacarFoto();
   }
 
   void _abrirAjustes() {
@@ -255,7 +313,7 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
                     viewModel: _viewModel,
                     // Igual que con la ubicación: el ViewModel avisa al
                     // empezar y al terminar, no hay nada que esperar acá.
-                    onSacarFoto: () => unawaited(_viewModel.sacarFoto()),
+                    onSacarFoto: () => unawaited(_sacarFoto()),
                   ),
                   const SizedBox(height: 16),
                   TextField(

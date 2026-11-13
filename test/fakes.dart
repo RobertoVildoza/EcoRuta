@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:ecoruta/data/db/base_ecoruta.dart';
 import 'package:ecoruta/data/preferencias/preferencias.dart';
 import 'package:ecoruta/data/repositories/reporte_repository.dart';
+import 'package:ecoruta/data/services/camara_service.dart';
 import 'package:ecoruta/data/services/conectividad_service.dart';
 import 'package:ecoruta/data/services/llamada_service.dart';
 import 'package:ecoruta/data/services/notificaciones_service.dart';
@@ -462,4 +464,26 @@ class UbicacionFalsa implements ServicioDeUbicacion {
 
   @override
   Future<void> abrirAjustesDelSistema() async => aperturasDeAjustes++;
+}
+
+// ---------------------------------------------------------------------
+// Cámara
+// ---------------------------------------------------------------------
+
+/// Devuelve el resultado que la prueba le indique y cuenta cuántas veces
+/// se la usó: es lo que permite verificar que, con la cámara apagada, ni
+/// siquiera se intentó abrirla.
+class CamaraFalsa implements ServicioDeCamara {
+  CamaraFalsa({ResultadoDeFoto? resultado})
+    : resultado = resultado ?? FotoTomada(Uint8List.fromList([1, 2, 3]));
+
+  ResultadoDeFoto resultado;
+
+  int pedidos = 0;
+
+  @override
+  Future<ResultadoDeFoto> sacarFoto() async {
+    pedidos++;
+    return resultado;
+  }
 }

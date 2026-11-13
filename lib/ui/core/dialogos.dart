@@ -41,8 +41,9 @@ Future<bool> confirmar(
   BuildContext context,
   String titulo,
   String texto,
-  String accion,
-) async {
+  String accion, {
+  String rechazo = 'Cancelar',
+}) async {
   final bool? respuesta = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
@@ -51,7 +52,7 @@ Future<bool> confirmar(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancelar'),
+          child: Text(rechazo),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context, true),

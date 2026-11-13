@@ -4,6 +4,7 @@ import '../../../data/preferencias/preferencias.dart';
 import '../../../data/services/camara_service.dart';
 import '../../../data/services/llamada_service.dart';
 import '../../../data/services/ubicacion_service.dart';
+import '../../../domain/eventos.dart';
 import '../../../domain/models/borrador.dart';
 import '../../../domain/models/reporte.dart';
 import '../../../plataforma/capacidades.dart';
@@ -32,12 +33,14 @@ class NuevoReporteViewModel extends ChangeNotifier {
     // nada. Que no compile es mejor que fallar sin aviso.
     required ServicioDeCamara camara,
     Preferencias? preferencias,
+    BusDeEventos? bus,
   }) : _llamadaService = llamadaService,
        _capacidades = capacidades,
        _politicas = politicas,
        _ubicacion = ubicacion,
        _camara = camara,
-       _preferencias = preferencias;
+       _preferencias = preferencias,
+       _bus = bus;
 
   final LlamadaService _llamadaService;
   final Capacidades _capacidades;
@@ -45,6 +48,7 @@ class NuevoReporteViewModel extends ChangeNotifier {
   final ServicioDeUbicacion _ubicacion;
   final ServicioDeCamara _camara;
   final Preferencias? _preferencias;
+  final BusDeEventos? _bus;
 
   bool _descartado = false;
 
@@ -85,6 +89,48 @@ class NuevoReporteViewModel extends ChangeNotifier {
   void elegirTipo(String nuevo) {
     _tipo = nuevo;
     _avisar();
+  }
+
+  // Lo que el vecino autorizó
+  //
+  // Apagadas hasta que `cargarAutorizaciones` lea lo guardado: la app no
+  // usa la cámara ni la ubicación sin autorización. Es una preferencia de
+  // la app y no el permiso del sistema. Y como el ViewModel no tiene
+  // BuildContext, no puede preguntar: expone si está habilitada y la
+  // pantalla es la que pregunta y después llama a `habilitar...`.
+
+  bool _camaraActivada = false;
+  bool get camaraActivada => _camaraActivada;
+
+  bool _ubicacionActivada = false;
+  bool get ubicacionActivada => _ubicacionActivada;
+
+  Future<void> cargarAutorizaciones() async {
+    final Preferencias? preferencias = _preferencias;
+    if (preferencias == null) return;
+
+    _camaraActivada = await preferencias.camaraActivada();
+    _ubicacionActivada = await preferencias.ubicacionActivada();
+    _avisar();
+  }
+
+  Future<void> habilitarCamara() async {
+    _camaraActivada = true;
+    _avisar();
+    await _preferencias?.guardarCamara(true);
+    // Ajustes lee las preferencias una sola vez: este aviso lo actualiza.
+    _bus?.publicar(
+      const PrivacidadCambio(FuncionDePrivacidad.camara, activada: true),
+    );
+  }
+
+  Future<void> habilitarUbicacion() async {
+    _ubicacionActivada = true;
+    _avisar();
+    await _preferencias?.guardarUbicacion(true);
+    _bus?.publicar(
+      const PrivacidadCambio(FuncionDePrivacidad.ubicacion, activada: true),
+    );
   }
 
   // La ubicación
@@ -136,7 +182,12 @@ class NuevoReporteViewModel extends ChangeNotifier {
   /// Devuelve el resultado crudo por si la pantalla quiere hacer algo
   /// más con un caso puntual, pero deja listo el mensaje para el caso
   /// normal, que es mostrarlo y nada más.
-  Future<ResultadoDeUbicacion> ubicarme() async {
+  ///
+  /// Devuelve null, sin pedir nada, si el vecino no autorizó la
+  /// ubicación: la pantalla tendría que haber preguntado antes.
+  Future<ResultadoDeUbicacion?> ubicarme() async {
+    if (!_ubicacionActivada) return null;
+
     _buscandoUbicacion = true;
     _mensajeDeUbicacion = null;
     _necesitaAjustes = false;
@@ -221,7 +272,11 @@ class NuevoReporteViewModel extends ChangeNotifier {
   /// Si el vecino cancela, o si la cámara falla, la foto anterior se
   /// queda: perder la que ya tenía por un intento fallido sería peor que
   /// no haber intentado.
-  Future<ResultadoDeFoto> sacarFoto() async {
+  ///
+  /// Devuelve null, sin abrir la cámara, si el vecino no la autorizó.
+  Future<ResultadoDeFoto?> sacarFoto() async {
+    if (!_camaraActivada) return null;
+
     _sacandoFoto = true;
     _mensajeDeFoto = null;
     _avisar();
