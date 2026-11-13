@@ -19,11 +19,12 @@ import 'package:sqflite/sqflite.dart';
 /// - La 2 los pasó a latitud y longitud reales.
 /// - La 3 le agregó latitud y longitud a los reportes, para cuando haya
 ///   GPS.
+/// - La 4 le agregó la foto a los reportes.
 ///
 /// Subir este número es lo que hace que sqflite llame a [_migrar] en los
 /// teléfonos que ya tenían la base creada. Sin eso, la app nueva abriría
 /// la tabla vieja y aparecería el error "no such column: latitud".
-const int versionDelEsquema = 3;
+const int versionDelEsquema = 4;
 
 /// Nombre del archivo de la base.
 const String nombreDeLaBase = 'ecoruta.db';
@@ -35,6 +36,9 @@ const String nombreDeLaBase = 'ecoruta.db';
 ///
 /// `latitud` y `longitud` admiten NULL: sin permiso de ubicación no hay
 /// coordenada, y un 0 sería peor que un nulo.
+///
+/// `foto` es un BLOB (los bytes de la imagen ya comprimida) y admite NULL:
+/// casi ningún reporte la tiene.
 const String sqlCrearReportes = '''
 CREATE TABLE reportes (
   id               TEXT    PRIMARY KEY,
@@ -49,7 +53,8 @@ CREATE TABLE reportes (
   longitud         REAL,
   zona             TEXT    NOT NULL,
   descripcion      TEXT    NOT NULL DEFAULT '',
-  motivo_baja      TEXT    NOT NULL DEFAULT ''
+  motivo_baja      TEXT    NOT NULL DEFAULT '',
+  foto             BLOB
 )
 ''';
 
@@ -99,7 +104,7 @@ Future<void> _crear(Database db, int version) async {
 /// un teléfono que venía de la versión 1 tiene que correr los dos, y uno
 /// que venía de la 2, solo el segundo.
 ///
-/// Las dos migraciones son de los dos tipos que existen, y conviene ver
+/// Las migraciones son de los dos tipos que existen, y conviene ver
 /// la diferencia:
 ///
 /// - **Tirar y recrear** sirve para `puntos`, porque es una copia de lo
@@ -118,6 +123,10 @@ Future<void> _migrar(Database db, int anterior, int nueva) async {
   if (anterior < 3) {
     await db.execute('ALTER TABLE reportes ADD COLUMN latitud REAL');
     await db.execute('ALTER TABLE reportes ADD COLUMN longitud REAL');
+  }
+  if (anterior < 4) {
+    // ADD COLUMN y no DROP: en `reportes` está lo que cargó la persona.
+    await db.execute('ALTER TABLE reportes ADD COLUMN foto BLOB');
   }
 }
 

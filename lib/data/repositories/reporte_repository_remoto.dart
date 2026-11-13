@@ -1,4 +1,5 @@
 import 'dart:async'; // por el .wait de los records
+import 'dart:typed_data';
 
 import '../../domain/models/punto.dart';
 import '../../domain/models/reporte.dart';
@@ -129,7 +130,10 @@ class ReporteRepositoryRemoto implements ReporteRepository {
     final List<Map<String, dynamic>> crudos = await _service
         .obtenerReportes()
         .timeout(limiteDeEspera);
-    final List<Reporte> delMunicipio = crudos.map(Reporte.desdeJson).toList();
+    final List<Reporte> delMunicipio = _conservandoLasFotos(
+      crudos.map(Reporte.desdeJson),
+      teniamos,
+    );
 
     final Set<String> idsDelMunicipio = {
       for (final Reporte reporte in delMunicipio) reporte.id,
@@ -145,6 +149,29 @@ class ReporteRepositoryRemoto implements ReporteRepository {
     _reportes = reportes;
     await _reporteDao?.guardarTodos(reportes);
     return reportes;
+  }
+
+  /// Le devuelve a cada reporte del municipio la foto que teníamos acá.
+  ///
+  /// El JSON del municipio no trae fotos: la foto existe solo en este
+  /// teléfono. Sin esto, en cuanto el municipio reconoce el reporte la
+  /// versión nueva reemplaza a la local y la foto desaparece. Si la
+  /// versión nueva trajera una propia, esa gana.
+  List<Reporte> _conservandoLasFotos(
+    Iterable<Reporte> delMunicipio,
+    List<Reporte> locales,
+  ) {
+    final Map<String, Uint8List> fotosLocales = {
+      for (final Reporte reporte in locales)
+        if (reporte.foto != null) reporte.id: reporte.foto!,
+    };
+    return [
+      for (final Reporte reporte in delMunicipio)
+        if (reporte.foto == null && fotosLocales.containsKey(reporte.id))
+          reporte.copiarCon(foto: fotosLocales[reporte.id])
+        else
+          reporte,
+    ];
   }
 
   Future<List<Punto>> _pedirPuntosAlServicio() async {

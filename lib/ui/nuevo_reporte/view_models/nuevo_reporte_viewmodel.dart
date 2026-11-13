@@ -401,6 +401,7 @@ class NuevoReporteViewModel extends ChangeNotifier {
       latitud: latitud ?? _latitud,
       longitud: longitud ?? _longitud,
       descripcion: comentario.trim(),
+      foto: _foto,
     );
   }
 }

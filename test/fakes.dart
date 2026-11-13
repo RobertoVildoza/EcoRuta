@@ -42,6 +42,7 @@ Reporte reporteDePrueba({
   String motivoBaja = '',
   double? latitud,
   double? longitud,
+  Uint8List? foto,
 }) {
   return Reporte(
     id: id,
@@ -56,6 +57,7 @@ Reporte reporteDePrueba({
     latitud: latitud,
     longitud: longitud,
     motivoBaja: motivoBaja,
+    foto: foto,
   );
 }
 

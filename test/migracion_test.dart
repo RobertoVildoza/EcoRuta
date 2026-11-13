@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:ecoruta/data/db/base_ecoruta.dart';
 import 'package:ecoruta/data/db/punto_dao.dart';
 import 'package:ecoruta/data/db/reporte_dao.dart';
@@ -44,6 +46,25 @@ CREATE TABLE reportes (
 )
 ''';
 
+/// La tabla de reportes de la versión 3: con coordenadas y sin foto.
+const String sqlReportesVersion3 = '''
+CREATE TABLE reportes (
+  id               TEXT    PRIMARY KEY,
+  titulo           TEXT    NOT NULL,
+  direccion        TEXT    NOT NULL,
+  categoria        TEXT    NOT NULL,
+  estado           TEXT    NOT NULL,
+  numero           TEXT    NOT NULL,
+  fecha_alta       INTEGER NOT NULL,
+  fecha_resolucion INTEGER,
+  latitud          REAL,
+  longitud         REAL,
+  zona             TEXT    NOT NULL,
+  descripcion      TEXT    NOT NULL DEFAULT '',
+  motivo_baja      TEXT    NOT NULL DEFAULT ''
+)
+''';
+
 void main() {
   setUpAll(sqfliteFfiInit);
 
@@ -55,7 +76,9 @@ void main() {
       options: OpenDatabaseOptions(
         version: version,
         onCreate: (db, _) async {
-          await db.execute(sqlReportesHastaVersion2);
+          await db.execute(
+            version >= 3 ? sqlReportesVersion3 : sqlReportesHastaVersion2,
+          );
           await db.execute(version == 1 ? sqlPuntosVersion1 : sqlCrearPuntos);
         },
       ),
@@ -70,6 +93,7 @@ void main() {
       'numero': '1000',
       'fecha_alta': DateTime(2026, 10, 1).millisecondsSinceEpoch,
       'zona': 'Microcentro',
+      if (version >= 3) ...{'latitud': -32.89, 'longitud': -68.84},
     });
 
     if (version == 1) {
@@ -162,6 +186,69 @@ void main() {
       expect(reportes.first.id, 'mio');
       expect(reportes.first.latitud, isNull);
       expect(reportes.first.tieneUbicacion, isFalse);
+
+      await base.close();
+    });
+  });
+
+  group('de la versión 3 a la 4', () {
+    test('agrega la columna de la foto', () async {
+      final String ruta = await rutaTemporalDeBase();
+      await crearBaseVieja(ruta, version: 3);
+
+      final Database base = await abrirBaseEcoRuta(databaseFactoryFfi, ruta);
+
+      expect(await _columnas(base, 'reportes'), contains('foto'));
+
+      await base.close();
+    });
+
+    test('los reportes del vecino siguen ahí, con sus datos', () async {
+      final String ruta = await rutaTemporalDeBase();
+      await crearBaseVieja(ruta, version: 3);
+
+      final Database base = await abrirBaseEcoRuta(databaseFactoryFfi, ruta);
+
+      // Es la prueba de que la migración es ADD COLUMN y no un DROP: lo
+      // que cargó la persona, con su coordenada, sigue donde estaba.
+      final reportes = await ReporteDao(base).obtenerTodos();
+      expect(reportes.length, 1);
+      expect(reportes.first.id, 'mio');
+      expect(reportes.first.direccion, 'Calle falsa 123');
+      expect(reportes.first.latitud, -32.89);
+      expect(reportes.first.longitud, -68.84);
+      expect(reportes.first.foto, isNull);
+
+      await base.close();
+    });
+
+    test('un reporte viejo admite una foto después', () async {
+      final String ruta = await rutaTemporalDeBase();
+      await crearBaseVieja(ruta, version: 3);
+      final Database base = await abrirBaseEcoRuta(databaseFactoryFfi, ruta);
+      final dao = ReporteDao(base);
+
+      await dao.guardar(reporteDePrueba(id: 'nuevo', foto: Uint8List(4)));
+
+      final nuevo = (await dao.obtenerTodos()).firstWhere(
+        (r) => r.id == 'nuevo',
+      );
+      expect(nuevo.foto, Uint8List(4));
+
+      await base.close();
+    });
+
+    test('desde la versión 2 corre el paso 3 y el 4', () async {
+      final String ruta = await rutaTemporalDeBase();
+      await crearBaseVieja(ruta, version: 2);
+
+      final Database base = await abrirBaseEcoRuta(databaseFactoryFfi, ruta);
+
+      // Si el paso 4 fuera un `else` del 3, un teléfono que viene de la 2
+      // quedaría sin la columna.
+      final columnas = await _columnas(base, 'reportes');
+      expect(columnas, contains('latitud'));
+      expect(columnas, contains('foto'));
 
       await base.close();
     });

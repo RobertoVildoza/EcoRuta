@@ -74,15 +74,19 @@ class _Encabezado extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       child: Stack(
         children: [
-          Container(
+          SizedBox(
             height: 190,
             width: double.infinity,
-            color: grisFoto,
-            alignment: Alignment.center,
-            child: const Text(
-              'foto del incidente',
-              style: TextStyle(color: gris),
-            ),
+            child: reporte.foto == null
+                ? const _SinFoto()
+                : Image.memory(
+                    reporte.foto!,
+                    fit: BoxFit.cover,
+                    // Si los bytes no se pueden decodificar, se ve lo mismo
+                    // que sin foto y no un ícono de imagen rota.
+                    errorBuilder: (context, error, stackTrace) =>
+                        const _SinFoto(),
+                  ),
           ),
           // Degradado para que el texto blanco se lea sobre cualquier foto.
           Positioned(
@@ -239,6 +243,31 @@ class _PasoSeguimiento extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// El lugar de la foto cuando el reporte no tiene una.
+///
+/// Es el caso de casi todos los reportes: se ve como un estado normal, con
+/// el mismo alto que la foto para que el título no salte de lugar.
+class _SinFoto extends StatelessWidget {
+  const _SinFoto();
+
+  @override
+  Widget build(BuildContext context) {
+    return const ColoredBox(
+      color: grisFoto,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.image_not_supported_outlined, color: gris, size: 32),
+            SizedBox(height: 6),
+            Text('Sin foto', style: TextStyle(color: gris)),
+          ],
+        ),
+      ),
     );
   }
 }

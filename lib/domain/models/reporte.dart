@@ -3,6 +3,8 @@
 // levantar una pantalla, y por eso los colores y los íconos de cada
 // estado no viven acá sino en ui/core/tema.dart.
 
+import 'dart:typed_data'; // Uint8List es de Dart puro, no de Flutter.
+
 /// Por dónde pasa un reporte desde que el vecino lo carga.
 enum EstadoReporte { pendiente, recibido, enRevision, derivado, resuelto }
 
@@ -45,6 +47,7 @@ class Reporte {
     this.longitud,
     this.descripcion = '',
     this.motivoBaja = '',
+    this.foto,
   });
 
   /// Único: dos vecinos pueden reportar lo mismo.
@@ -92,6 +95,16 @@ class Reporte {
 
   /// Vacío = no fue dado de baja.
   final String motivoBaja;
+
+  /// La foto del incidente, ya comprimida, o `null` si el vecino no sacó
+  /// ninguna.
+  ///
+  /// Es nula en casi todos los reportes. El JSON del municipio nunca la
+  /// trae: la foto existe solo en este teléfono, y quien reemplaza un
+  /// reporte local por el del municipio tiene que conservarla.
+  final Uint8List? foto;
+
+  bool get tieneFoto => foto != null;
 
   bool get dadoDeBaja => motivoBaja.isNotEmpty;
 
@@ -151,6 +164,7 @@ class Reporte {
       longitud: (fila['longitud'] as num?)?.toDouble(),
       descripcion: fila['descripcion'] as String? ?? '',
       motivoBaja: fila['motivo_baja'] as String? ?? '',
+      foto: fila['foto'] as Uint8List?,
     );
   }
 
@@ -171,6 +185,7 @@ class Reporte {
       'zona': zona,
       'descripcion': descripcion,
       'motivo_baja': motivoBaja,
+      'foto': foto,
     };
   }
 
@@ -179,6 +194,7 @@ class Reporte {
     EstadoReporte? estado,
     String? numero,
     DateTime? fechaResolucion,
+    Uint8List? foto,
   }) {
     return Reporte(
       id: id,
@@ -194,6 +210,8 @@ class Reporte {
       longitud: longitud,
       descripcion: descripcion,
       motivoBaja: motivoBaja,
+      // Sin esto, cada cambio de estado se llevaría la foto puesta.
+      foto: foto ?? this.foto,
     );
   }
 }
