@@ -26,7 +26,7 @@ marca de la Secretaría de Comunicación nunca llegó, así que la hicimos
 nosotros: una hoja cuya nervadura es la línea central punteada de una
 calle, en la misma paleta verde que ya usaba la app.
 
-47 archivos en `lib/`, 17 de pruebas, 149 pruebas en verde.
+51 archivos en `lib/`, 27 de pruebas, 237 pruebas en verde.
 
 ---
 
@@ -48,12 +48,21 @@ flutter run
 Las dependencias ya están en el `pubspec.yaml`, así que `flutter pub get`
 alcanza: `shared_preferences`, `sqflite`, `path` y `connectivity_plus`
 de la 3.0, más `flutter_map`, `latlong2` y `geolocator` de la 4.0, y
-`sqflite_common_ffi` para las pruebas.
+`sqflite_common_ffi` para las pruebas. Después se sumaron `image_picker`
+e `image` (la foto), `http` (la calle, vía Nominatim),
+`flutter_local_notifications` (los avisos) y `workmanager` (la tarea en
+segundo plano).
 
-A diferencia de las de la 3.0, **las tres nuevas sí necesitan tocar el
+`flutter_local_notifications` está **fijada en la 22.3.1**, sin `^`: la
+23.x pide `compileSdk` 37 y Android Gradle Plugin 9.1.1, y este proyecto
+usa 36 y 9.1.0. Subir la versión obliga a tocar la cadena de
+herramientas; mientras no se decida eso, se queda donde anda.
+
+A diferencia de las de la 3.0, **las nuevas sí necesitan tocar el
 `AndroidManifest.xml`**: internet para que el mapa descargue sus
-imágenes, y ubicación para el GPS. Están en la sección que sigue. Gradle
-no hay que tocarlo.
+imágenes, ubicación para el GPS y el permiso de notificaciones. Están en
+la sección que sigue. Gradle, solo una vez: los avisos piden activar el
+*core library desugaring* en `android/app/build.gradle.kts`.
 
 Antes de entregar:
 
@@ -135,6 +144,7 @@ lib/
 │   │   └── metricas.dart             cálculo de las métricas
 │   ├── politica_de_avisos.dart   QUÉ merece interrumpir
 │   ├── distancia.dart            metros entre dos coordenadas
+│   ├── procesamiento_de_foto.dart  achica y comprime la foto (corre en un isolate)
 │   ├── deteccion_de_parecidos.dart  sealed: ya lo reportaste / otro vecino
 │   └── eventos.dart              el bus: sealed class + broadcast
 ├── plataforma/                   lo que se PUEDE y lo que se DEBE
@@ -144,10 +154,12 @@ lib/
 │   ├── services/                 hablan con el "afuera", sin estado
 │   │   ├── reporte_service.dart      datos crudos; Stream de estados
 │   │   ├── llamada_service.dart      abre el discador del teléfono
-│   │   ├── notificaciones_service.dart  abstracta + simulada
-│   │   ├── tareas_service.dart       abstracta + simulada
+│   │   ├── notificaciones_service.dart  abstracta + flutter_local_notifications + simulada
+│   │   ├── tareas_service.dart       abstracta + workmanager + simulada
 │   │   ├── conectividad_service.dart abstracta + connectivity_plus
 │   │   ├── ubicacion_service.dart    abstracta + geolocator + simulada
+│   │   ├── camara_service.dart       abstracta + image_picker + simulada
+│   │   ├── geocodificacion_service.dart  abstracta + Nominatim + simulada
 │   │   └── reloj.dart                la hora, inyectable
 │   ├── preferencias/             clave-valor (shared_preferences)
 │   │   └── preferencias.dart
@@ -160,7 +172,8 @@ lib/
 │       └── reporte_repository_remoto.dart
 └── ui/
     ├── core/                     tema, medidas, formato, diálogos
-    │   └── mendoza.dart          dónde centrar el mapa y cuánto acercarlo
+    │   ├── mendoza.dart          dónde centrar el mapa y cuánto acercarlo
+    │   └── foto_no_disponible.dart  lo que se dibuja si la foto no se puede leer
     ├── mapa/widgets/
     │   └── mapa_real.dart        flutter_map + los pines encima
     └── <funcionalidad>/
@@ -566,10 +579,20 @@ con el historial completo de un mismo reporte. El **payload** es
 `reporte:<id>`, y es lo que permite abrir la pantalla correcta cuando el
 vecino lo toca en vez de la de inicio.
 
-**Esta versión usa un servicio simulado** (`NotificacionesSimuladas`),
-que escribe el aviso en la consola en lugar de mostrarlo. La
-arquitectura es la definitiva; lo que falta es el plugin. Ver la
-sección 9.
+**Los avisos son reales**: `NotificacionesConPlugin` usa
+`flutter_local_notifications` (fijada en la 22.3.1, ver la sección 1) y
+muestra la notificación en la bandeja del sistema. `NotificacionesSimuladas`
+sigue existiendo y es la que usan las pruebas: escribe el aviso en la
+consola en lugar de mostrarlo. Las dos cumplen el mismo contrato, y la
+que arma la app es la real, en `main.dart`.
+
+Dos cosas del plugin que conviene no olvidar. El canal ("Estado de tus
+reportes") fija su sonido e importancia **al crearse**: cambiarlos
+después en el código no tiene efecto, hay que desinstalar la app o usar
+otro id de canal. Y al arrancar, antes de `runApp`, se le pregunta a
+`getNotificationAppLaunchDetails()` si la app se abrió por un aviso y se
+toma su payload: con la app cerrada, el callback de `initialize` llega
+tarde, y por eso tocar un aviso en frío abre igual el detalle correcto.
 
 Un detalle que solo aparece con el servicio simulado: el permiso del
 sistema **también tiene que sobrevivir a cerrar la app**, porque es lo
@@ -603,8 +626,23 @@ repetirse más seguido que cada 15 minutos; en iOS decide el sistema y
 puede ser una vez por día. Por eso la app no puede depender de eso para
 mostrar datos frescos, y por eso existe lo de la sección siguiente.
 
-**También es un servicio simulado** en esta versión: deja escrito en la
-consola lo que le habría encargado al sistema. Ver la sección 9.
+**Esta parte también es real**, con `workmanager`: la tarea corre con la
+app cerrada. Pero hoy hace poco: `ReporteService` sigue simulado y los
+reportes nunca quedan pendientes, así que no hay nada que subir. Lo único
+que hace la tarea es dejar la hora en que corrió, y Ajustes la muestra
+como "Última tarea en segundo plano". Sirve para comprobar que el
+sistema la despierta; cuando exista el backend, ahí se cuelga el envío.
+`TareasSimuladas` queda para las pruebas.
+
+Dos cosas a tener en cuenta. El `callbackDispatcher` tiene que ser de
+**nivel superior** y estar anotado con `@pragma('vm:entry-point')`: el
+sistema lo busca por nombre al arrancar la app sin pantalla, y sin la
+anotación el compilador puede borrarlo en release, que es el error que
+anda en debug y falla en release. Y la tarea corre en **otro isolate**,
+así que no ve nada de la memoria de la app y lee todo del almacenamiento
+—por eso usamos `SharedPreferencesAsync`, que no tiene caché—. El día que
+suba reportes tiene que ser además **idempotente**: si el sistema la
+reintenta, subir dos veces el mismo reporte no puede crear dos reportes.
 
 ### 3.15 Eventos del sistema
 
@@ -723,12 +761,16 @@ dice para qué sirve, y no al abrir la app. Y para el "no" definitivo
 ofrece abrir los ajustes del sistema, que es lo único que queda.
 
 **La dirección.** Si el vecino no escribió nada, la coordenada se usa
-como dirección: `-32.890200, -68.846200`. No es por comodidad: convertir
-una coordenada en "San Martín 1240" necesita **geocodificación inversa**,
-que es un servicio aparte que el municipio no nos dio. La coordenada
-igual es el dato más útil de los dos, porque con ella la cuadrilla llega
-al lugar exacto. Si el vecino escribió una referencia, la suya gana y la
-coordenada viaja aparte en el reporte.
+como dirección: `-32.890200, -68.846200`, y aparece en el acto. En
+paralelo sale un pedido de **geocodificación inversa** a Nominatim
+(OpenStreetMap, con el paquete `http`, un `User-Agent` propio porque lo
+exige la licencia y 5 segundos de plazo), y si contesta con una calle
+—"Calle Lavalle 450"— reemplaza a la coordenada. Solo si el vecino no
+escribió nada en el medio: lo suyo nunca se pisa. Si la consulta falla,
+vence o no hay red, queda la coordenada y el formulario no se entera. La
+coordenada igual es el dato más útil de los dos, porque con ella la
+cuadrilla llega al lugar exacto. Si el vecino escribió una referencia, la
+suya gana y la coordenada viaja aparte en el reporte.
 
 **La coordenada se ve siempre.** Al campo de dirección solo entra si
 estaba vacío —lo que el vecino sabe del lugar vale más que un par de
@@ -741,6 +783,77 @@ prueba le indique, así que los cinco finales malos se verifican en
 `flutter test`. Con el plugin real harían falta un teléfono con el GPS
 apagado, otro con el permiso negado para siempre y un tercero bajo
 techo.
+
+### 3.18 El control de privacidad
+
+Ajustes tiene dos interruptores, "Usar la cámara" y "Usar la
+ubicación". **Los dos arrancan apagados.** El valor por defecto se
+decide en un solo lugar de `Preferencias`, con `?? false`: mientras el
+vecino no diga que sí, la app no usa ni la cámara ni la ubicación. Es la
+misma lección del interruptor de avisos de la sección 8, que aparecía
+encendido sin que nadie lo hubiera pedido.
+
+**La autorización se pide en contexto.** Con el interruptor apagado, el
+botón de la foto y el de "Usar mi ubicación" no hacen nada a ciegas:
+abren un diálogo —"¿Permitir que EcoRuta use la cámara?"— con *Permitir*
+y *Ahora no*, justo cuando el vecino acaba de tocar el botón y entiende
+para qué sirve. Si acepta, se guarda la preferencia y se sigue con lo
+que estaba haciendo sin irse a otra pantalla; el diálogo aclara que se
+puede cambiar después en Ajustes. Si dice *Ahora no*, no pasa nada: la
+foto es opcional. Como el ViewModel no tiene
+`BuildContext`, el que pregunta es la pantalla; el ViewModel solo expone
+si está habilitada y guarda la respuesta.
+
+Esto es una preferencia **de la app**, no el permiso del sistema. Son
+dos preguntas distintas y la segunda, si hace falta, viene después: el
+cuadro de Android sale recién al sacar la foto o al pedir la ubicación.
+Y como Ajustes vive en un `IndexedStack` y lee las preferencias una sola
+vez, cuando el vecino autoriza desde el formulario se lo avisa por el
+bus (`PrivacidadCambio`), para que el interruptor no quede apagado con
+la preferencia ya encendida. "Restablecer la app" apaga los dos de
+nuevo.
+
+**Por qué no declaramos `CAMERA` en el manifiesto, aunque usemos la
+cámara.** `image_picker` no abre la cámara: le pide a la aplicación de
+cámara del teléfono que saque la foto y recibe el archivo. Quien toca el
+hardware es esa aplicación, no la nuestra, así que no necesitamos el
+permiso. Y declararlo sería peor que no tenerlo: según la documentación
+del plugin, una app que declara `CAMERA` en el manifiesto tiene que
+tenerlo concedido en tiempo de ejecución para lanzar la cámara, y sin él
+el pedido falla. Es lo contrario de lo que pasa con la ubicación y los
+avisos, que sí van declarados (`ACCESS_FINE_LOCATION`,
+`ACCESS_COARSE_LOCATION`, `POST_NOTIFICATIONS`): ahí el sistema ni
+siquiera muestra el cuadro si falta la línea.
+
+### 3.19 La build de release firmada
+
+Un APK de release se firma con una clave, y esa clave es la identidad de
+la app: quien la tenga puede publicar actualizaciones, y quien la
+pierda no puede. Por eso:
+
+- **El keystore (`.jks`) vive fuera del repo**, en una carpeta de la
+  máquina que arma el APK. `.gitignore` además lo cubre por si alguien
+  lo copia adentro (`*.jks`, `*.keystore`).
+- **`android/key.properties` está ignorado.** Es el archivo con la ruta
+  al keystore, el alias y las dos contraseñas, y es lo único que lee
+  `build.gradle.kts` para armar la firma de release.
+- **Sin `key.properties` la build no se rompe.** Quien clone el repo
+  puede correr `flutter run --release`: sin el archivo no se arma la
+  firma de release y se usa la de debug.
+
+Los tamaños, medidos sobre los APK de `build/app/outputs/flutter-apk/`:
+
+| APK | Tamaño |
+|---|---|
+| Universal (`flutter build apk`) | 57,7 MB |
+| `armeabi-v7a` | 18,3 MB |
+| `arm64-v8a` | 20,4 MB |
+| `x86_64` | 21,9 MB |
+
+El universal es casi tres veces más grande porque lleva las bibliotecas
+nativas de las tres arquitecturas, y cada teléfono usa solo una. Con
+`flutter build apk --split-per-abi` sale un APK por arquitectura; el que
+corresponde a un teléfono actual, como el S24, es el de `arm64-v8a`.
 
 ---
 
@@ -763,7 +876,7 @@ techo.
 | 3 | Refactoring | la v3 entera es el refactor de la v1; en la v4, `area_mapa.dart` y `mapa_simulado.dart` se borraron enteros al entrar el mapa real (3.16) |
 | 3 | Capacidades y políticas | 3.2 |
 | 4 | Future y async/await | 3.3 y 3.4 |
-| 4 | Streams e isolates | 3.12 y 3.15 (el bus) |
+| 4 | Streams e isolates | 3.12 y 3.15 (el bus); el isolate, en `camara_service.dart` (la foto) |
 | 5 | Notificaciones | 3.13 |
 | 5 | Segundo plano | 3.14 |
 | 5 | Persistencia | 3.11 |
@@ -775,11 +888,14 @@ Lo que no se usó de los apuntes, y por qué:
 - **`FutureBuilder` y `StreamBuilder`.** El estado asíncrono vive en los
   ViewModels con `EstadoCarga`, que es lo que recomiendan los dos
   apuntes para pantallas con lógica.
-- **Isolates.** No hay ningún cálculo pesado: todo lo que tarda son
+- **Isolates, salvo uno.** Casi nada es cálculo pesado: lo que tarda son
   esperas —la red, el disco— y para eso el `await` ya deja libre el
-  hilo. Usar un isolate acá sería pagar el costo de crear uno y copiar
-  los datos sin ganar nada. Si algún día las métricas se calculan sobre
-  miles de reportes, ahí sí entra `Isolate.run`.
+  hilo. La excepción es la foto: achicarla y comprimirla sí es cuenta
+  pura y, en un teléfono, trabaría la pantalla. Eso corre con `compute`
+  en `camara_service.dart` (en la web, donde no hay isolates, corre en el
+  mismo hilo). Para lo demás, usar un isolate sería pagar el costo de
+  crear uno y copiar los datos sin ganar nada. Si algún día las métricas
+  se calculan sobre miles de reportes, ahí también entraría uno.
 - **`CustomScrollView`** con slivers: ninguna pantalla lo necesita.
 - **`didChangeDependencies`**: ver 3.5.
 
@@ -801,18 +917,30 @@ test/repositorio_con_base_test.dart     el repositorio con la base enchufada
 test/seguimiento_test.dart              el Stream de estados
 test/avisos_test.dart                   la política de avisos y Ajustes
 test/eventos_test.dart                  el bus y la conectividad
-test/migracion_test.dart                onUpgrade de la versión 2 a la 3
+test/migracion_test.dart                onUpgrade, de la versión 1 a la 4
 test/distancia_test.dart                metros entre dos coordenadas
 test/parecidos_test.dart                duplicados y enfriamiento
-test/ubicacion_test.dart                los seis finales del GPS
+test/ubicacion_test.dart                los finales del GPS
+test/foto_test.dart                     achicar y comprimir la foto
+test/foto_persistida_test.dart          la foto en la base (BLOB) y en el reporte
+test/privacidad_test.dart               cámara y ubicación apagadas hasta que el vecino decide
+test/tareas_test.dart                   la marca de la tarea en segundo plano
+test/geocodificacion_test.dart          Nominatim y la calle en el formulario
+test/reportes_screen_test.dart          la lista, ya con pantalla
+test/detalle_screen_test.dart           el detalle sigue al ViewModel
+test/nuevo_reporte_screen_test.dart     el diálogo de privacidad del formulario
+test/ajustes_screen_test.dart           la marca de la tarea en Ajustes
+test/aviso_abre_detalle_test.dart       tocar un aviso abre el detalle
 ```
 
-**149 pruebas en 17 archivos**, todas en verde.
+**237 pruebas en 27 archivos**, todas en verde.
 
-Todas corren **sin red, sin emulador, sin esperas reales y sin levantar
-pantalla**, y eso no es casualidad: cada pieza recibe sus dependencias
-por constructor y en las pruebas se le pasan las falsas de
-`test/fakes.dart`. Tres casos valen la pena señalarlos:
+Casi todas corren **sin red, sin emulador, sin esperas reales y sin
+levantar pantalla**, y eso no es casualidad: cada pieza recibe sus
+dependencias por constructor y en las pruebas se le pasan las falsas de
+`test/fakes.dart`. Las que sí levantan una pantalla (las `*_screen_test`
+y las del formulario y el aviso) usan `testWidgets`, que arma el árbol en
+memoria, sin emulador. Tres casos valen la pena señalarlos:
 
 - Las de la base usan `sqflite_common_ffi` con `inMemoryDatabasePath`:
   es la misma API de sqflite sobre la biblioteca nativa, corriendo en la
@@ -846,40 +974,38 @@ sistema, el interruptor de avisos ya hace algo, y la app ya se entera de
 que el vecino volvió o se quedó sin señal.
 
 Lo que tachó la 4.0: **el mapa real y el GPS**, que eran los puntos 2 y
-3 de esta misma lista. El mapa muestra las calles de Mendoza y los
-reportes caen en la coordenada donde se los cargó.
+3 de la lista de la 3.0. El mapa muestra las calles de Mendoza y los
+reportes caen en la coordenada donde se los cargó. Después entraron
+**la cámara**, **la geocodificación inversa** (la calle en lugar de la
+coordenada), **los avisos** y **la tarea en segundo plano**, estos dos
+con sus plugins de verdad.
 
 Lo que queda, ordenado por lo que más pesa:
 
 1. **Backend.** Es lo único verdaderamente bloqueante. `ReporteService`
    es una simulación: los números de reporte los inventa un contador
    local y los cambios de estado los emite una función `async*` con una
-   demora. Sin un servidor del municipio no hay reportes de verdad, no
-   hay moderación y no hay estados reales. Hace falta HTTP contra una
+   demora: por eso, en modo avión, el reporte sigue cambiando de estado
+   (ver la sección 8). Sin un servidor del municipio no hay reportes de
+   verdad, no hay moderación y no hay estados reales. Hace falta HTTP contra una
    API y alguien del lado del municipio que la atienda.
-2. **La cámara.** Ajustes explica el permiso, pero la foto sigue siendo
-   un ícono. Falta `image_picker`, el permiso en el manifiesto, y un
-   `ServicioDeCamara` abstracto con su falso: el mismo patrón que ya
-   está escrito tres veces —notificaciones, tareas y ubicación—, así
-   que es más trámite que diseño.
-3. **La zona del reporte.** Los reportes nuevos nacen con
+2. **La zona del reporte.** Los reportes nuevos nacen con
    `zonaSinDeterminar` y por eso las métricas por zona que pidió la
    clienta todavía no se calculan sobre lo que carga el vecino. Ahora
    que hay coordenada, se resuelve de dos formas: con los polígonos de
-   las zonas del municipio, o con geocodificación inversa.
-4. **Geocodificación inversa.** Para mostrar "San Martín 1240" en lugar
-   de la coordenada. Nominatim, del mismo proyecto OpenStreetMap, es
-   gratis y sin cuenta: es una llamada HTTP como la que hace
-   `ReporteService`.
-5. **Avisos y tareas de verdad.** La arquitectura está; faltan los dos
-   plugins y la configuración de Android. Ver la sección 9.
-6. **El límite de reportes por dispositivo**, que la clienta aprobó.
+   las zonas del municipio, o con la geocodificación inversa, que ya
+   está para la calle pero todavía no se usa para la zona.
+3. **La tarea de fondo no sube nada.** Corre con la app cerrada, pero
+   hoy solo deja la hora en que corrió: sin backend no hay reportes
+   pendientes que subir. Cuando exista el punto 1, ahí se cuelga el
+   envío. Ver 3.14.
+4. **El límite de reportes por dispositivo**, que la clienta aprobó.
    Depende del backend, porque un límite que vive solo en el teléfono se
    saltea reinstalando la app. La otra regla que aprobó, la detección de
    duplicados, **ya está**: `DetectorDeParecidos` avisa si el vecino
    repite un reporte suyo o si otro vecino ya cargó algo parecido a 120
    metros, y usa la distancia real entre coordenadas.
-7. **El manual de marca** de la Secretaría de Comunicación, que nunca
+5. **El manual de marca** de la Secretaría de Comunicación, que nunca
    llegó. Mientras tanto la identidad es nuestra: logo, isotipo e ícono
    de la app, en la paleta que ya usábamos. Si algún día llega el
    manual, se reemplazan los archivos de `assets/images/` y las cinco
@@ -942,6 +1068,27 @@ agrupan por funcionalidad (`ui/mapa/`, `ui/metricas/`) y adentro van
 80 columnas, comillas simples y `const` donde el analizador lo pida. El
 `analysis_options.yaml` es el de la cátedra. Antes de cada entrega:
 `dart format .`, `flutter analyze` sin avisos y `flutter test` en verde.
+
+### Dónde están escritas
+
+Todo lo de esta sección también está en `CONVENCIONES.md`, en la raíz:
+las mismas reglas sin la explicación, en la versión operativa —qué se
+puede y qué no—. Salieron de lo que ya estaba escrito en este README; el
+README sigue siendo el lugar donde se cuenta el porqué.
+
+Las aplican cuatro skills en `.claude/skills/`, una por tarea:
+`antes-de-entregar` (los tres comandos y el recuento de pruebas),
+`criterio-de-comentarios`, `escribir-una-prueba` y `revision-de-capas`
+(la arquitectura, que se verifica con búsquedas).
+
+Además se probaron las skills oficiales del equipo de Flutter
+(`flutter/agent-plugins`): se instalaron las 25 y se revisaron una por
+una contra estas convenciones. **Quedó una sola**,
+`flutter-add-widget-test`, en `.agents/skills/`, porque cubre las
+pruebas de widgets, que no teníamos, y no choca con ninguna regla. Las
+demás o contradecían lo nuestro —mandaban `mockito`, `provider`, `dart:io`
+o un pedido HTTP sin `timeout`— o se superponían con una skill propia más
+específica. El detalle, skill por skill, está en `.agents/skills/README.md`.
 
 ---
 
@@ -1007,60 +1154,82 @@ comportamiento sea el correcto, solo que no cambió. Las tres últimas
 aparecieron usando la app en el teléfono, y las tres tienen ahora una
 prueba que las fija.
 
----
+### De cinco a trece
 
-## 9. Cómo encender los avisos y las tareas de verdad
+La lista siguió creciendo: a las cinco de arriba se sumaron ocho, y son
+trece (los dos errores de la bienvenida son de la 2.0 y no entran en la
+cuenta). El número importa menos que lo que muestra, porque los
+hallazgos **se repiten en dos formas**, y contar esas dos formas sirve
+más que contar hallazgos.
 
-Las dos implementaciones de esta versión son simuladas: escriben en la
-consola lo que harían. Se eligió así para no tocar la configuración de
-Android en la misma entrega en que cambió media app. **La arquitectura
-es la definitiva**: todo el mundo depende de la clase abstracta y no del
-plugin, así que encenderlos es cambiar una clase y una línea de
-`main.dart`.
+**Estado duplicado, cuatro veces.** Un mismo dato vivía en dos lugares y
+uno de los dos quedaba viejo:
 
-### Notificaciones
+- **El permiso de avisos** estaba en una variable en memoria mientras la
+  preferencia del vecino estaba en disco. Al reiniciar, cada uno decía
+  una cosa distinta (ya contado arriba, ver 3.13). Con el plugin real la
+  segunda copia desapareció: `hayPermiso()` le pregunta al sistema, que
+  es la fuente de verdad, y no guarda nada.
+- **El `PageStorageKey` del acordeón** de categorías chocaba con el
+  scroll del menú de la fila: los dos leían el mismo casillero del
+  `PageStorageBucket`, uno esperando un `double` y el otro encontrando el
+  `bool` del acordeón. Se sacó la clave: qué categoría está abierta lo
+  maneja solo `ReportesScreen`, con su `Set`.
+- **Ajustes tenía su propia copia de las preferencias de privacidad.**
+  Si el vecino autorizaba la cámara desde el formulario, Ajustes —que
+  lee las preferencias una sola vez— seguía mostrando el interruptor
+  apagado. Ver 3.18.
+- **El detalle estaba congelado.** Recibía un `Reporte` por constructor,
+  una copia del estado con que se había abierto, y seguía diciendo
+  "pendiente" aunque el municipio ya lo hubiera movido. Ahora observa al
+  ViewModel y muestra siempre la versión actual.
 
-1. `flutter pub add flutter_local_notifications`.
-2. En `android/app/build.gradle.kts`, activar el *desugaring*:
-   `isCoreLibraryDesugaringEnabled = true` y la dependencia
-   `coreLibraryDesugaring`. Sin esto el proyecto no compila.
-3. En el `AndroidManifest.xml`, el permiso `POST_NOTIFICATIONS`.
-4. Escribir `NotificacionesConPlugin implements ServicioDeNotificaciones`
-   al lado de `NotificacionesSimuladas`, con `initialize`, el canal
-   ("Estado de tus reportes"), `show` y el `Stream` de toques. El canal
-   fija su sonido e importancia **al crearse**: cambiarlos después en el
-   código no tiene efecto, hay que desinstalar o usar otro id de canal.
-5. En `main.dart`, cambiar `NotificacionesSimuladas()` por la nueva.
-6. Al arrancar, antes de `runApp`, preguntar con
-   `getNotificationAppLaunchDetails()` si la app se abrió por un aviso y
-   tomar su payload: con la app cerrada, el callback de `initialize` no
-   alcanza.
+Tres de los cuatro se arreglaron igual: **dejando una sola copia**. El de
+Ajustes es la excepción, y conviene decirlo: ahí las dos copias siguen
+existiendo, y lo que se hizo fue mantenerlas al día con un evento en el
+bus. Funciona y tiene prueba, pero es el arreglo más frágil de los
+cuatro: una tercera pantalla que cambie esas preferencias sin publicar el
+evento vuelve a dejar una copia vieja.
 
-Si además hiciera falta un aviso a hora fija con la app cerrada
-—recordarle al vecino un reporte sin novedades—, es `zonedSchedule` con
-`TZDateTime`, `androidScheduleMode: inexactAllowWhileIdle` (el exacto
-pide un permiso que desde Android 14 viene desactivado y acá no hace
-falta) y los dos receptores del Manifest, uno de ellos para reprogramar
-las alarmas cuando se reinicia el teléfono.
+**"Ninguna prueba abría esa pantalla", dos veces:**
 
-### Tareas en segundo plano
+- **Los dos errores de la bienvenida en la 2.0**, al principio de esta
+  sección: 52 pruebas en verde y ninguna abría la pantalla, así que el
+  archivo ni se compilaba al correrlas.
+- **La marca de la última tarea en segundo plano** en Ajustes. El
+  ViewModel ya leía la marca, pero el widget que la dibuja nunca se
+  agregó al árbol, y ni `flutter analyze` ni las 219 pruebas de ese
+  momento lo notaron: ninguna abría Ajustes.
 
-1. `flutter pub add workmanager`.
-2. Escribir el `callbackDispatcher` **de nivel superior** y anotado con
-   `@pragma('vm:entry-point')`. Las dos cosas son obligatorias: el
-   sistema lo busca por nombre al arrancar la app sin pantalla, y sin la
-   anotación el compilador puede borrarlo en release. Es el error que
-   funciona en debug y falla en release.
-3. `Workmanager().initialize(callbackDispatcher)` en `main`.
-4. `TareasConWorkmanager implements ServicioDeTareas`, con
-   `registerOneOffTask` y `Constraints(networkType: NetworkType.connected)`.
-5. En `main.dart`, cambiar `TareasSimuladas()` por la nueva.
+Es el mismo error en dos momentos distintos, y es la razón por la que
+ahora hay pruebas de widget (`testWidgets`, ver la sección 5): un
+ViewModel perfecto no prueba que alguien lo esté mostrando.
 
-Dos cosas a tener en cuenta cuando se haga: la tarea corre en **otro
-isolate**, así que no ve nada de la memoria de la app y tiene que leer
-todo del almacenamiento —ya está preparado, por eso usamos
-`SharedPreferencesAsync`, que no tiene caché— y tiene que ser
-**idempotente**: si el sistema la reintenta, subir dos veces el mismo
-reporte no puede crear dos reportes.
+**Los otros cuatro, que no son de ninguna de las dos formas:**
+
+- **La barra de navegación del sistema tapaba el botón de enviar** en
+  tres pantallas. Se envolvió el `body` en `SafeArea`, no el `Scaffold`.
+- **Tocar un aviso con la app cerrada no abría el detalle del
+  reporte**, solo la pestaña: en el arranque en frío el toque llega
+  antes que la lista de reportes. Ver
+  3.13.
+- **El `errorBuilder` que faltaba** en la vista previa de la foto, que
+  se cuenta abajo.
+- **En modo avión el reporte seguía cambiando de estado.** La franja de
+  "sin conexión" sí es real, pero `ReporteService` genera los cambios con
+  un temporizador local y nunca sale a la red, así que la falta de señal
+  no los afecta. Es una limitación del servicio simulado, no de la
+  arquitectura: cuando haya backend, el mismo Stream va a venir de la
+  red y el modo avión lo va a cortar. Es el hallazgo que más dice sobre
+  lo que todavía no es de verdad (ver el punto 1 de la sección 6).
+
+**Cómo se encontró cada uno.** Los de la primera lista, y los
+nuevos salvo uno, aparecieron **usando la app en el teléfono**. La
+excepción es el `errorBuilder` que faltaba en la vista previa de la
+foto del formulario: `prepararFoto` devuelve los bytes sin tocar cuando
+no los puede decodificar, y sin `errorBuilder` unos bytes corruptos
+rompían la vista previa. Ese salió de **revisar el código**, no de
+usarla. Lo aclaramos porque las dos formas de buscar encuentran cosas
+distintas, y mezclarlas haría parecer que usar la app alcanza.
 
 ---

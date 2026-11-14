@@ -58,11 +58,10 @@ abstract class ServicioDeNotificaciones {
 
 /// Implementación simulada: escribe el aviso en la consola.
 ///
-/// La app queda armada igual que con el plugin de verdad —las mismas
-/// capas, el mismo id, el mismo payload— pero sin tocar la
-/// configuración de Android. En el README está el paso a paso para
-/// reemplazarla por `flutter_local_notifications`: hay que cambiar esta
-/// clase y la línea de main.dart que la crea, y nada más.
+/// Es la que usan las pruebas y las pantallas que no necesitan avisos
+/// de verdad: cumple el mismo contrato que [NotificacionesConPlugin]
+/// —el mismo id, el mismo payload—, sin tocar el sistema. La que arma la
+/// app es la del plugin, en main.dart.
 class NotificacionesSimuladas implements ServicioDeNotificaciones {
   NotificacionesSimuladas({Preferencias? preferencias})
     : _preferencias = preferencias;

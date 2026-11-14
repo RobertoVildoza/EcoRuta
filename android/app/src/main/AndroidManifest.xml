@@ -13,6 +13,12 @@
     <!-- Desde Android 13 mostrar avisos exige permiso del vecino, y sin
          declararlo aca el sistema ni siquiera muestra el cuadro. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- CAMERA NO se declara, aunque la app saque fotos. image_picker no
+         toca la camara: le pide la foto a la aplicacion de camara del
+         telefono. Y una app que declara CAMERA tiene que tenerla
+         concedida en tiempo de ejecucion para lanzar esa camara; sin el
+         permiso concedido, el pedido falla. No agregarlo "por las
+         dudas": es lo que rompe la foto. -->
     <application
         android:label="EcoRuta"
         android:name="${applicationName}"

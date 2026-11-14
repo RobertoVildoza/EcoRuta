@@ -34,10 +34,8 @@ abstract class ServicioDeTareas {
 /// Implementación simulada: deja escrito en la consola lo que se le
 /// habría encargado al sistema.
 ///
-/// La decisión y el lugar donde se toma son los correctos; lo que falta
-/// es el plugin. En el README está qué hay que hacer para reemplazarla
-/// por `workmanager`: esta clase, el `callbackDispatcher` de nivel
-/// superior con `@pragma('vm:entry-point')`, y la línea de main.dart.
+/// Es la que usan las pruebas: cumple el mismo contrato que
+/// [TareasConWorkmanager], que es la que arma la app en main.dart.
 class TareasSimuladas implements ServicioDeTareas {
   /// Cuántas veces se encargó el envío, para poder mirarlo.
   int encargos = 0;
@@ -87,8 +85,9 @@ Future<void> dejarMarcaDeTarea(Preferencias preferencias, Reloj reloj) async {
 /// Corre la tarea y dice si salió bien.
 ///
 /// Devuelve `false` si algo falla, para que el sistema la reintente. Se
-/// espera TODO antes de devolver: apenas el worker responde, el sistema
-/// destruye el isolate, y una escritura que no terminó se pierde.
+/// espera hasta el último paso antes de devolver: apenas el worker
+/// responde, el sistema destruye el isolate, y una escritura que no
+/// terminó se pierde.
 Future<bool> ejecutarTareaDeFondo(
   Preferencias preferencias,
   Reloj reloj,
