@@ -14,10 +14,12 @@ import 'data/services/geocodificacion_service.dart';
 import 'data/services/notificaciones_service.dart';
 import 'data/services/reporte_service.dart';
 import 'data/services/tareas_service.dart';
+import 'data/services/ubicacion_service.dart';
 import 'domain/eventos.dart';
 import 'plataforma/capacidades.dart';
 import 'ui/bienvenida/widgets/bienvenida_screen.dart';
 import 'ui/core/tema.dart';
+import 'ui/core/version.dart';
 import 'ui/principal/widgets/principal_screen.dart';
 
 // El único lugar de la app que sabe cómo está armada.
@@ -80,8 +82,13 @@ Future<void> main() async {
 
   // Nominatim de OpenStreetMap: solo mejora lo que ya se ve (la calle en
   // lugar de la coordenada); si falla, el formulario sigue igual.
-  final ServicioDeGeocodificacion geocodificacion =
-      GeocodificacionConNominatim();
+  final ServicioDeGeocodificacion geocodificacion = GeocodificacionConNominatim(
+    identificacion: identificacionDeLaApp,
+  );
+
+  // El GPS real. Se crea acá, como todo lo demás: ninguna pantalla se
+  // arma su propio servicio.
+  const ServicioDeUbicacion ubicacion = UbicacionConGeolocator();
 
   // Un solo bus para toda la app, creado acá e inyectado donde haga
   // falta. Es un Stream broadcast: lo escuchan varias pantallas.
@@ -98,6 +105,7 @@ Future<void> main() async {
       conectividad: conectividad,
       camara: camara,
       geocodificacion: geocodificacion,
+      ubicacion: ubicacion,
       bus: bus,
       empezarEnElMapa: bienvenidaVista,
     ),
@@ -114,6 +122,7 @@ class EcoRutaApp extends StatelessWidget {
     required this.conectividad,
     required this.camara,
     required this.geocodificacion,
+    required this.ubicacion,
     required this.bus,
     this.empezarEnElMapa = false,
   });
@@ -125,6 +134,7 @@ class EcoRutaApp extends StatelessWidget {
   final ServicioDeConectividad conectividad;
   final ServicioDeCamara camara;
   final ServicioDeGeocodificacion geocodificacion;
+  final ServicioDeUbicacion ubicacion;
   final BusDeEventos bus;
 
   /// Si hay que saltear la bienvenida porque el vecino ya la vio.
@@ -145,6 +155,7 @@ class EcoRutaApp extends StatelessWidget {
               conectividad: conectividad,
               camara: camara,
               geocodificacion: geocodificacion,
+              ubicacion: ubicacion,
               bus: bus,
             )
           : BienvenidaScreen(
@@ -155,6 +166,7 @@ class EcoRutaApp extends StatelessWidget {
               conectividad: conectividad,
               camara: camara,
               geocodificacion: geocodificacion,
+              ubicacion: ubicacion,
               bus: bus,
             ),
     );

@@ -56,19 +56,22 @@ abstract class ServicioDeGeocodificacion {
 
 /// La implementación de verdad, contra Nominatim de OpenStreetMap.
 class GeocodificacionConNominatim implements ServicioDeGeocodificacion {
-  GeocodificacionConNominatim({http.Client? cliente})
-    : _cliente = cliente ?? http.Client();
+  GeocodificacionConNominatim({
+    required String identificacion,
+    http.Client? cliente,
+  }) : _identificacion = identificacion,
+       _cliente = cliente ?? http.Client();
 
   final http.Client _cliente;
 
-  /// Quien se identifica así es EcoRuta. NO SACAR: la política de uso de
-  /// Nominatim lo exige (los pedidos anónimos o con el identificador
-  /// genérico de la librería pueden ser bloqueados). Si cambia el id de la
-  /// app, cambia acá.
+  /// Cómo se identifica EcoRuta. NO SACAR: la política de uso de Nominatim
+  /// lo exige (los pedidos anónimos o con el identificador genérico de la
+  /// librería pueden ser bloqueados). Lo pasa main.dart, que lo arma con
+  /// la versión de la app.
   ///
   /// En la web el navegador no deja fijar este encabezado y lo ignora: el
   /// pedido sale igual, con el del navegador.
-  static const String _identificacion = 'EcoRuta/4.0 (ar.gob.mendoza.ecoruta)';
+  final String _identificacion;
 
   @override
   Future<ResultadoDeGeocodificacion> direccionDe({

@@ -9,6 +9,7 @@ import '../../../domain/eventos.dart';
 import '../../core/dialogos.dart';
 import '../../core/formato.dart';
 import '../../core/tema.dart';
+import '../../core/version.dart';
 import '../../reportes/view_models/reportes_viewmodel.dart';
 import '../view_models/ajustes_viewmodel.dart';
 
@@ -229,7 +230,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
                 const Padding(
                   padding: EdgeInsets.all(16),
                   child: Text(
-                    'EcoRuta · versión 4.0\nDatos de demostración',
+                    'EcoRuta · versión $versionDeLaApp\nDatos de demostración',
                     style: TextStyle(fontSize: 12, color: gris),
                   ),
                 ),

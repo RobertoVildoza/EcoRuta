@@ -62,6 +62,7 @@ void main() {
     test('apagada, no saca la foto ni abre la cámara', () async {
       final camara = CamaraFalsa();
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: camara,
         geocodificacion: GeocodificacionFalsa(),
       );
@@ -78,6 +79,7 @@ void main() {
     test('habilitada, saca la foto y la guarda', () async {
       final camara = CamaraFalsa();
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: camara,
         geocodificacion: GeocodificacionFalsa(),
       );
@@ -94,6 +96,7 @@ void main() {
     test('si falla, deja el mensaje y la foto anterior se queda', () async {
       final camara = CamaraFalsa();
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: camara,
         geocodificacion: GeocodificacionFalsa(),
       );
@@ -113,6 +116,7 @@ void main() {
     test('una foto posterior que sale bien limpia el error viejo', () async {
       final camara = CamaraFalsa(resultado: const NoSePudoSacarFoto());
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: camara,
         geocodificacion: GeocodificacionFalsa(),
       );
@@ -132,6 +136,7 @@ void main() {
     test('si el vecino cancela, no pasa nada', () async {
       final camara = CamaraFalsa(resultado: const SinFoto());
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: camara,
         geocodificacion: GeocodificacionFalsa(),
       );
@@ -148,6 +153,7 @@ void main() {
     test('habilitarla queda guardado para la próxima vez', () async {
       final preferencias = preferenciasEnMemoria();
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: CamaraFalsa(),
         geocodificacion: GeocodificacionFalsa(),
         preferencias: preferencias,
@@ -165,6 +171,7 @@ void main() {
         Preferencias.claveCamara: true,
       });
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: CamaraFalsa(),
         geocodificacion: GeocodificacionFalsa(),
         preferencias: preferencias,
@@ -202,6 +209,7 @@ void main() {
     test('habilitarla queda guardado para la próxima vez', () async {
       final preferencias = preferenciasEnMemoria();
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: CamaraFalsa(),
         geocodificacion: GeocodificacionFalsa(),
         preferencias: preferencias,
@@ -268,6 +276,7 @@ void main() {
         await ajustes.cargar();
         expect(ajustes.camaraActivada, isFalse);
         final formulario = NuevoReporteViewModel(
+          ubicacion: UbicacionFalsa(),
           camara: CamaraFalsa(),
           geocodificacion: GeocodificacionFalsa(),
           preferencias: preferencias,
@@ -299,6 +308,7 @@ void main() {
         );
         await ajustes.cargar();
         final formulario = NuevoReporteViewModel(
+          ubicacion: UbicacionFalsa(),
           camara: CamaraFalsa(),
           geocodificacion: GeocodificacionFalsa(),
           preferencias: preferencias,

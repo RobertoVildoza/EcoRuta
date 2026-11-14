@@ -25,8 +25,8 @@ class NuevoReporteScreen extends StatefulWidget {
     required this.preferencias,
     required this.camara,
     required this.geocodificacion,
+    required this.ubicacion,
     required this.bus,
-    this.ubicacion = const UbicacionConGeolocator(),
   });
 
   final Preferencias preferencias;

@@ -145,6 +145,7 @@ void main() {
   group('NuevoReporteViewModel', () {
     test('el reporte que arma lleva la foto sacada', () async {
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: CamaraFalsa(),
         geocodificacion: GeocodificacionFalsa(),
         preferencias: preferenciasEnMemoria(),
@@ -163,6 +164,7 @@ void main() {
 
     test('sin foto, el reporte sale sin foto', () {
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: CamaraFalsa(),
         geocodificacion: GeocodificacionFalsa(),
       );

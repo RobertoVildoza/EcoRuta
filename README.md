@@ -1,4 +1,4 @@
-# EcoRuta 4.0
+# EcoRuta 5.0
 
 App ciudadana del Programa EcoRuta: consultar cortes de calle y obras en
 la vía pública, y reportar incidentes viales al municipio.
@@ -25,6 +25,13 @@ La 4.0 también es la primera versión con identidad propia. El manual de
 marca de la Secretaría de Comunicación nunca llegó, así que la hicimos
 nosotros: una hoja cuya nervadura es la línea central punteada de una
 calle, en la misma paleta verde que ya usaba la app.
+
+La versión 5.0 cambia lo que antes era simulado por lo real: **la foto**
+con la cámara del teléfono, **los avisos** y **la tarea en segundo
+plano** con sus plugins (3.13 y 3.14), y **la calle** en lugar de la
+coordenada, con geocodificación inversa (3.17). Suma el control de
+privacidad de Ajustes (3.18) y una build de release firmada (3.19). Lo
+único que sigue simulado es el servidor: ver el punto 1 de la sección 6.
 
 51 archivos en `lib/`, 27 de pruebas, 237 pruebas en verde.
 
@@ -253,7 +260,7 @@ siguiendo el apunte:
 | `plataforma/capacidades.dart` | lo que el dispositivo **puede** |
 |---|---|
 | `puedeLlamar` | hay discador (Android, iOS) |
-| `requiereDialogoDePermiso` | el sistema pide permiso de GPS o cámara |
+| `puedeGuardarEnBase` | hay SQLite (Android, iOS, macOS; en la web no) |
 
 | `plataforma/politicas.dart` | lo que la app **debe** |
 |---|---|

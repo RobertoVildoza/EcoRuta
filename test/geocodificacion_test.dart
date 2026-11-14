@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:ecoruta/data/preferencias/preferencias.dart';
 import 'package:ecoruta/data/services/geocodificacion_service.dart';
 import 'package:ecoruta/domain/eventos.dart';
+import 'package:ecoruta/ui/core/version.dart';
 import 'package:ecoruta/ui/nuevo_reporte/widgets/nuevo_reporte_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,7 +25,10 @@ const String _calle = 'Calle Lavalle 450';
 GeocodificacionConNominatim _servicio(
   Future<http.Response> Function(http.Request) responder,
 ) {
-  return GeocodificacionConNominatim(cliente: MockClient(responder));
+  return GeocodificacionConNominatim(
+    identificacion: identificacionDeLaApp,
+    cliente: MockClient(responder),
+  );
 }
 
 Future<ResultadoDeGeocodificacion> _preguntar(
@@ -170,10 +174,7 @@ void main() {
 
         await _preguntar(servicio);
 
-        expect(
-          pedido.headers['User-Agent'],
-          'EcoRuta/4.0 (ar.gob.mendoza.ecoruta)',
-        );
+        expect(pedido.headers['User-Agent'], identificacionDeLaApp);
         expect(pedido.url.host, 'nominatim.openstreetmap.org');
         expect(pedido.url.path, '/reverse');
         expect(pedido.url.queryParameters['format'], 'jsonv2');

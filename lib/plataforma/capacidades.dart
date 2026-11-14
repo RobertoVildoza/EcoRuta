@@ -35,15 +35,4 @@ class Capacidades {
         defaultTargetPlatform == TargetPlatform.iOS ||
         defaultTargetPlatform == TargetPlatform.macOS;
   }
-
-  /// Si el sistema muestra un diálogo de permiso antes de dar la
-  /// ubicación o la cámara.
-  ///
-  /// Simplificación: lo decidimos por plataforma. En una app real se le
-  /// pregunta al plugin, y esa consulta devuelve un `Future`.
-  bool get requiereDialogoDePermiso {
-    if (kIsWeb) return false;
-    return defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS;
-  }
 }

@@ -7,7 +7,11 @@ description: >
 
 publish_to: 'none'
 
-version: 3.0.0+1
+# Al subir la versión hay que tocar DOS lugares: esto y `versionDeLaApp`
+# en lib/ui/core/version.dart. El número después del + es el versionCode de
+# Android: tiene que subir en cada versión que se distribuye, o la nueva no
+# se instala sobre la anterior.
+version: 5.0.0+5
 
 environment:
   sdk: ^3.8.0

@@ -9,6 +9,7 @@ import '../../../data/services/conectividad_service.dart';
 import '../../../data/services/geocodificacion_service.dart';
 import '../../../data/services/notificaciones_service.dart';
 import '../../../data/services/tareas_service.dart';
+import '../../../data/services/ubicacion_service.dart';
 import '../../../domain/eventos.dart';
 import '../../../domain/models/reporte.dart';
 import '../../../domain/politica_de_avisos.dart';
@@ -43,6 +44,7 @@ class PrincipalScreen extends StatefulWidget {
     required this.conectividad,
     required this.camara,
     required this.geocodificacion,
+    required this.ubicacion,
     required this.bus,
     required this.preferencias,
   });
@@ -53,6 +55,7 @@ class PrincipalScreen extends StatefulWidget {
   final ServicioDeConectividad conectividad;
   final ServicioDeCamara camara;
   final ServicioDeGeocodificacion geocodificacion;
+  final ServicioDeUbicacion ubicacion;
   final BusDeEventos bus;
 
   /// Los valores sueltos que la app recuerda entre sesiones.
@@ -190,6 +193,7 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
           preferencias: widget.preferencias,
           camara: widget.camara,
           geocodificacion: widget.geocodificacion,
+          ubicacion: widget.ubicacion,
           bus: widget.bus,
         ),
         ReportesScreen(viewModel: _reportesViewModel),

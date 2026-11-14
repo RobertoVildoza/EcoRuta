@@ -18,28 +18,22 @@ void main() {
   }
 
   group('Capacidades', () {
-    test('en Android se puede llamar y se pide permiso', () {
+    test('en Android se puede llamar', () {
       comoSiFuera(TargetPlatform.android);
 
-      const Capacidades capacidades = Capacidades();
-      expect(capacidades.puedeLlamar, isTrue);
-      expect(capacidades.requiereDialogoDePermiso, isTrue);
+      expect(const Capacidades().puedeLlamar, isTrue);
     });
 
-    test('en iOS se puede llamar y se pide permiso', () {
+    test('en iOS se puede llamar', () {
       comoSiFuera(TargetPlatform.iOS);
 
-      const Capacidades capacidades = Capacidades();
-      expect(capacidades.puedeLlamar, isTrue);
-      expect(capacidades.requiereDialogoDePermiso, isTrue);
+      expect(const Capacidades().puedeLlamar, isTrue);
     });
 
-    test('en escritorio no hay discador ni diálogo de permiso', () {
+    test('en escritorio no hay discador', () {
       comoSiFuera(TargetPlatform.windows);
 
-      const Capacidades capacidades = Capacidades();
-      expect(capacidades.puedeLlamar, isFalse);
-      expect(capacidades.requiereDialogoDePermiso, isFalse);
+      expect(const Capacidades().puedeLlamar, isFalse);
     });
   });
 

@@ -110,6 +110,7 @@ void main() {
             conectividad: ConectividadFalsa(),
             camara: CamaraFalsa(),
             geocodificacion: GeocodificacionFalsa(),
+            ubicacion: UbicacionFalsa(),
             bus: bus,
             preferencias: preferenciasEnMemoria(),
           ),

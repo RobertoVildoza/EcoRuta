@@ -40,6 +40,7 @@ Future<({Preferencias preferencias, CamaraFalsa camara})> _abrirFormulario(
         preferencias: preferencias,
         camara: camara,
         geocodificacion: GeocodificacionFalsa(),
+        ubicacion: UbicacionFalsa(),
         bus: bus,
       ),
     ),

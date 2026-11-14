@@ -404,15 +404,11 @@ class RelojFijo implements Reloj {
 class CapacidadesFalsas implements Capacidades {
   const CapacidadesFalsas({
     this.puedeLlamar = true,
-    this.requiereDialogoDePermiso = true,
     this.puedeGuardarEnBase = true,
   });
 
   @override
   final bool puedeLlamar;
-
-  @override
-  final bool requiereDialogoDePermiso;
 
   @override
   final bool puedeGuardarEnBase;

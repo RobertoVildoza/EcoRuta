@@ -13,6 +13,7 @@ void main() {
   group('validar', () {
     test('sin tipo elegido, pide el tipo', () {
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: const CamaraSimulada(),
         geocodificacion: GeocodificacionFalsa(),
       );
@@ -23,6 +24,7 @@ void main() {
 
     test('con tipo pero sin dirección ni ubicación, pide el dónde', () {
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: const CamaraSimulada(),
         geocodificacion: GeocodificacionFalsa(),
       );
@@ -37,6 +39,7 @@ void main() {
 
     test('con tipo y dirección, no hay error', () {
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: const CamaraSimulada(),
         geocodificacion: GeocodificacionFalsa(),
       );
@@ -49,6 +52,7 @@ void main() {
   group('tipo elegido', () {
     test('elegirTipo avisa a quien escucha', () {
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: const CamaraSimulada(),
         geocodificacion: GeocodificacionFalsa(),
       );
@@ -63,6 +67,7 @@ void main() {
 
     test('esAccidente solo es cierto con el tipo del siniestro', () {
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: const CamaraSimulada(),
         geocodificacion: GeocodificacionFalsa(),
       );
@@ -79,6 +84,7 @@ void main() {
     test('marca el número que dice la política', () async {
       final discador = LlamadaFalsa();
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: const CamaraSimulada(),
         geocodificacion: GeocodificacionFalsa(),
         llamadaService: discador,
@@ -93,6 +99,7 @@ void main() {
     test('si cambia la política, cambia el número marcado', () async {
       final discador = LlamadaFalsa();
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: const CamaraSimulada(),
         geocodificacion: GeocodificacionFalsa(),
         llamadaService: discador,
@@ -107,6 +114,7 @@ void main() {
 
     test('si el sistema no abre el discador, devuelve false', () async {
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: const CamaraSimulada(),
         geocodificacion: GeocodificacionFalsa(),
         llamadaService: LlamadaFalsa(abre: false),
@@ -117,6 +125,7 @@ void main() {
 
     test('donde no se puede llamar, no se ofrece el botón', () {
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: const CamaraSimulada(),
         geocodificacion: GeocodificacionFalsa(),
         capacidades: const CapacidadesFalsas(puedeLlamar: false),
@@ -129,6 +138,7 @@ void main() {
   group('crearReporte', () {
     test('nace pendiente, sin número y sin zona', () {
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: const CamaraSimulada(),
         geocodificacion: GeocodificacionFalsa(),
       );
@@ -148,6 +158,7 @@ void main() {
 
     test('recorta los espacios de lo que escribió el vecino', () {
       final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
         camara: const CamaraSimulada(),
         geocodificacion: GeocodificacionFalsa(),
       );

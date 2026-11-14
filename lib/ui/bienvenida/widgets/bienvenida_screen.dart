@@ -9,6 +9,7 @@ import '../../../data/services/conectividad_service.dart';
 import '../../../data/services/geocodificacion_service.dart';
 import '../../../data/services/notificaciones_service.dart';
 import '../../../data/services/tareas_service.dart';
+import '../../../data/services/ubicacion_service.dart';
 import '../../../domain/eventos.dart';
 import '../../core/tema.dart';
 import '../../principal/widgets/principal_screen.dart';
@@ -28,6 +29,7 @@ class BienvenidaScreen extends StatelessWidget {
     required this.conectividad,
     required this.camara,
     required this.geocodificacion,
+    required this.ubicacion,
     required this.bus,
   });
 
@@ -38,6 +40,7 @@ class BienvenidaScreen extends StatelessWidget {
   final ServicioDeConectividad conectividad;
   final ServicioDeCamara camara;
   final ServicioDeGeocodificacion geocodificacion;
+  final ServicioDeUbicacion ubicacion;
   final BusDeEventos bus;
 
   Future<void> _empezar(BuildContext context) async {
@@ -58,6 +61,7 @@ class BienvenidaScreen extends StatelessWidget {
           conectividad: conectividad,
           camara: camara,
           geocodificacion: geocodificacion,
+          ubicacion: ubicacion,
           bus: bus,
         ),
       ),

@@ -30,7 +30,6 @@ class NuevoReporteViewModel extends ChangeNotifier {
     LlamadaService llamadaService = const LlamadaService(),
     Capacidades capacidades = const Capacidades(),
     Politicas politicas = const Politicas(),
-    ServicioDeUbicacion ubicacion = const UbicacionConGeolocator(),
     // Sin valor por defecto a propósito: con una simulada, olvidarse de
     // inyectar la real dejaría la app andando con un botón que no abre
     // nada. Que no compile es mejor que fallar sin aviso.
@@ -38,6 +37,10 @@ class NuevoReporteViewModel extends ChangeNotifier {
     // Sin valor por defecto, por la misma razón: una simulada que se
     // cuela en producción devuelve siempre la misma calle.
     required ServicioDeGeocodificacion geocodificacion,
+    // Sin valor por defecto, por la misma razón: solo main.dart sabe cómo
+    // está armada la app, y un GPS real por defecto abriría el permiso y
+    // el hardware sin que nadie lo haya decidido.
+    required ServicioDeUbicacion ubicacion,
     Preferencias? preferencias,
     BusDeEventos? bus,
   }) : _llamadaService = llamadaService,
