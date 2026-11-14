@@ -69,13 +69,10 @@ Future<void> main() async {
     puntoDao: puntoDao,
   );
 
-  // Simuladas: escriben en consola lo que harían. El README explica cómo
-  // cambiarlas; todos dependen de la clase abstracta.
-  // Las preferencias le sirven para recordar el permiso entre arranques,
-  // que es lo que hace el sistema operativo y lo que la simulada imita.
-  final ServicioDeNotificaciones notificaciones = NotificacionesSimuladas(
-    preferencias: preferencias,
-  );
+  final ServicioDeNotificaciones notificaciones =
+      await NotificacionesConPlugin.crear();
+  // Simulada: escribe en consola lo que haría. El README explica cómo
+  // cambiarla; todos dependen de la clase abstracta.
   final ServicioDeTareas tareas = TareasSimuladas();
 
   final ServicioDeConectividad conectividad = ConectividadConPlus();

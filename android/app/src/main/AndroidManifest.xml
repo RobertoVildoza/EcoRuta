@@ -10,6 +10,9 @@
          opcion: le quedaria elegir entre la precisa o nada. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- Desde Android 13 mostrar avisos exige permiso del vecino, y sin
+         declararlo aca el sistema ni siquiera muestra el cuadro. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="EcoRuta"
         android:name="${applicationName}"

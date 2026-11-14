@@ -41,6 +41,15 @@ dependencies:
   image: ^4.12.0
   image_picker: ^1.2.4
 
+  # Avisos locales del sistema (derivado, resuelto). Lo usa un solo
+  # archivo (data/services/notificaciones_service.dart), en
+  # NotificacionesConPlugin; el resto de la app depende de la clase
+  # abstracta. Pide desugaring en Android.
+  # FIJADA en 22.3.1, sin ^: la 23 exige compileSdk 37 y AGP 9.1.1, y el
+  # proyecto tiene compileSdk 36 y AGP 9.1.0. No se sube el toolchain a
+  # días de la entrega; no la "actualices" sin subirlo antes.
+  flutter_local_notifications: 22.3.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

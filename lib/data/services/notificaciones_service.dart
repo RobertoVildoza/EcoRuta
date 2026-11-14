@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../preferencias/preferencias.dart';
 
@@ -118,6 +119,127 @@ class NotificacionesSimuladas implements ServicioDeNotificaciones {
   @override
   Future<void> cancelar(int id) async {
     debugPrint('[avisos] cancelado el $id');
+  }
+
+  @override
+  Stream<String> get toques => _toques.stream;
+
+  @override
+  Future<void> cerrar() => _toques.close();
+}
+
+/// Implementación real, con `flutter_local_notifications`. Solo Android:
+/// en las demás plataformas no hay permiso y no muestra nada.
+class NotificacionesConPlugin implements ServicioDeNotificaciones {
+  NotificacionesConPlugin._(this._plugin) {
+    // `onListen` y no un `add` en `crear`: el aviso que abrió la app
+    // llega antes de que PrincipalScreen escuche, y un Stream broadcast
+    // tira los eventos que nadie está escuchando.
+    _toques = StreamController<String>.broadcast(onListen: _entregarPendiente);
+  }
+
+  static const String _canalId = 'estado_reportes';
+
+  /// Importancia normal y no alta: derivado y resuelto informan, no
+  /// urgen, y la alta hace sonar y asomar el aviso sobre lo que el
+  /// vecino esté haciendo. El canal fija su importancia AL CREARSE:
+  /// cambiarla acá después no tiene efecto, hay que desinstalar la app o
+  /// usar otro id de canal.
+  static const AndroidNotificationChannel _canal = AndroidNotificationChannel(
+    _canalId,
+    'Estado de tus reportes',
+    description: 'Avisos cuando un reporte tuyo se deriva o se resuelve.',
+    importance: Importance.defaultImportance,
+  );
+
+  final FlutterLocalNotificationsPlugin _plugin;
+  late final StreamController<String> _toques;
+
+  /// El payload del aviso que abrió la app, hasta que alguien escuche.
+  String? _pendiente;
+
+  static bool get _esAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  /// Prepara el plugin y el canal. Se espera antes de `runApp`.
+  static Future<NotificacionesConPlugin> crear() async {
+    final NotificacionesConPlugin servicio = NotificacionesConPlugin._(
+      FlutterLocalNotificationsPlugin(),
+    );
+    if (!_esAndroid) return servicio;
+
+    await servicio._plugin.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      ),
+      // Con la app abierta o en segundo plano.
+      onDidReceiveNotificationResponse: (NotificationResponse respuesta) {
+        final String? payload = respuesta.payload;
+        if (payload != null) servicio._toques.add(payload);
+      },
+    );
+    await servicio._android?.createNotificationChannel(_canal);
+
+    // Con la app cerrada, el callback de arriba no alcanza: el toque la
+    // arrancó y hay que preguntarlo.
+    final NotificationAppLaunchDetails? detalles = await servicio._plugin
+        .getNotificationAppLaunchDetails();
+    if (detalles?.didNotificationLaunchApp ?? false) {
+      servicio._pendiente = detalles?.notificationResponse?.payload;
+    }
+    return servicio;
+  }
+
+  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+
+  void _entregarPendiente() {
+    final String? payload = _pendiente;
+    if (payload == null) return;
+    _pendiente = null;
+    scheduleMicrotask(() => _toques.add(payload));
+  }
+
+  @override
+  Future<bool> pedirPermiso() async {
+    if (!_esAndroid) return false;
+    await _android?.requestNotificationsPermission();
+    // Se le pregunta al sistema y no se usa lo que devolvió el pedido:
+    // el sistema es la fuente de verdad.
+    return hayPermiso();
+  }
+
+  @override
+  Future<bool> hayPermiso() async {
+    if (!_esAndroid) return false;
+    return await _android?.areNotificationsEnabled() ?? false;
+  }
+
+  @override
+  Future<void> mostrar({
+    required int id,
+    required String titulo,
+    required String cuerpo,
+    String? payload,
+  }) async {
+    if (!await hayPermiso()) return;
+    await _plugin.show(
+      id: id,
+      title: titulo,
+      body: cuerpo,
+      payload: payload,
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(_canalId, 'Estado de tus reportes'),
+      ),
+    );
+  }
+
+  @override
+  Future<void> cancelar(int id) async {
+    if (!_esAndroid) return;
+    await _plugin.cancel(id: id);
   }
 
   @override
