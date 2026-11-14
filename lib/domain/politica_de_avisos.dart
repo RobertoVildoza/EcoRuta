@@ -45,5 +45,15 @@ class PoliticaDeAvisos {
   int? idDeAviso(Reporte reporte) => int.tryParse(reporte.numero);
 
   /// Lo que viaja con el aviso y vuelve cuando el vecino lo toca.
-  String payloadPara(Reporte reporte) => 'reporte:${reporte.id}';
+  String payloadPara(Reporte reporte) => '$_prefijoDePayload${reporte.id}';
+
+  static const String _prefijoDePayload = 'reporte:';
+
+  /// El id del reporte que viaja en un [payload], o `null` si no es de un
+  /// reporte o no trae id. Es la inversa de [payloadPara].
+  String? idDePayload(String payload) {
+    if (!payload.startsWith(_prefijoDePayload)) return null;
+    final String id = payload.substring(_prefijoDePayload.length);
+    return id.isEmpty ? null : id;
+  }
 }

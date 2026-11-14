@@ -85,6 +85,7 @@ class ReportesViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _descartado = true;
+    _liberarEsperas();
     for (final Timer timer in _timers) {
       timer.cancel(); // si no, el Timer toca un modelo que ya no existe
     }
@@ -95,7 +96,19 @@ class ReportesViewModel extends ChangeNotifier {
   }
 
   void _avisar() {
-    if (!_descartado) notifyListeners();
+    if (_descartado) return;
+    notifyListeners();
+    if (_estado != EstadoCarga.cargando) _liberarEsperas();
+  }
+
+  /// Quienes esperan que la lista termine de cargar.
+  final List<Completer<void>> _esperas = [];
+
+  void _liberarEsperas() {
+    for (final Completer<void> espera in _esperas) {
+      if (!espera.isCompleted) espera.complete();
+    }
+    _esperas.clear();
   }
 
   // Lo que la vista lee
@@ -110,6 +123,27 @@ class ReportesViewModel extends ChangeNotifier {
 
   List<Reporte> deCategoria(String categoria) =>
       _reportes.where((r) => r.categoria == categoria).toList();
+
+  /// Busca un reporte por id, esperando a que la lista termine de cargar.
+  ///
+  /// Hace falta por el arranque en frío: si el vecino toca un aviso con
+  /// la app cerrada, el toque llega antes que los reportes. Devolver
+  /// `null` en ese momento descartaría el toque en silencio. Si la carga
+  /// no termina en 10 segundos o falla, devuelve `null`.
+  Future<Reporte?> reportePorId(String id) async {
+    if (_estado == EstadoCarga.cargando) {
+      final Completer<void> espera = Completer<void>();
+      _esperas.add(espera);
+      await espera.future.timeout(
+        const Duration(seconds: 10),
+        onTimeout: () {},
+      );
+    }
+    for (final Reporte reporte in _reportes) {
+      if (reporte.id == id) return reporte;
+    }
+    return null;
+  }
 
   bool estaDestacado(Reporte reporte) => reporte.id == _idDestacado;
 

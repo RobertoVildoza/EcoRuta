@@ -9,10 +9,14 @@ import '../../../data/services/conectividad_service.dart';
 import '../../../data/services/notificaciones_service.dart';
 import '../../../data/services/tareas_service.dart';
 import '../../../domain/eventos.dart';
+import '../../../domain/models/reporte.dart';
+import '../../../domain/politica_de_avisos.dart';
 import '../../ajustes/widgets/ajustes_screen.dart';
 import '../../conectividad/view_models/conectividad_viewmodel.dart';
+import '../../core/dialogos.dart';
 import '../../core/medidas.dart';
 import '../../core/tema.dart';
+import '../../detalle/widgets/detalle_screen.dart';
 import '../../mapa/view_models/mapa_viewmodel.dart';
 import '../../mapa/widgets/mapa_screen.dart';
 import '../../reportes/view_models/reportes_viewmodel.dart';
@@ -119,14 +123,28 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
 
   void _alVolverAlFrente() => unawaited(_actualizarTodo());
 
-  /// El vecino tocó un aviso: lo llevamos a sus reportes.
+  /// El vecino tocó un aviso: lo llevamos al detalle de ese reporte.
   ///
-  /// El payload tiene la forma `reporte:<id>`. Con una sola pantalla de
-  /// destino alcanza con ir a la pestaña; cuando haya más, acá se decide
-  /// a cuál.
+  /// El payload tiene la forma `reporte:<id>`. Primero va a la pestaña,
+  /// para que al volver atrás el vecino quede en su lista.
   void _alTocarUnAviso(String payload) {
-    if (!payload.startsWith('reporte:')) return;
+    final String? id = const PoliticaDeAvisos().idDePayload(payload);
+    if (id == null) return;
     _irAMisReportes();
+    unawaited(_abrirReporte(id));
+  }
+
+  Future<void> _abrirReporte(String id) async {
+    final Reporte? reporte = await _reportesViewModel.reportePorId(id);
+    if (!mounted) return;
+    if (reporte == null) {
+      avisar(context, 'No encontramos ese reporte.');
+      return;
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => DetalleScreen(reporte: reporte)),
+    );
   }
 
   void _irAMisReportes() => _irA(1);
