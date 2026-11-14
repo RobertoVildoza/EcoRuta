@@ -1,4 +1,9 @@
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:workmanager/workmanager.dart';
+
+import '../preferencias/preferencias.dart';
+import 'reloj.dart';
 
 // TAREAS EN SEGUNDO PLANO
 //
@@ -49,5 +54,103 @@ class TareasSimuladas implements ServicioDeTareas {
   @override
   Future<void> cancelarTodo() async {
     debugPrint('[tareas] canceladas las tareas de la app');
+  }
+}
+
+/// El nombre con que el sistema identifica a la tarea. Sin repetirse: el
+/// `uniqueName` evita que haya dos iguales en la cola.
+const String _nombreUnico = 'ecoruta.marca-en-segundo-plano';
+const String _nombreDeTarea = 'marca-en-segundo-plano';
+
+/// Lo que hace la tarea: dejar la hora en que corrió.
+///
+/// Escribe, VUELVE A LEER lo escrito y recién ahí lo anuncia en el log:
+/// así la línea prueba que quedó guardado y no solo que se intentó. Si
+/// lo leído no coincide, lanza.
+Future<void> dejarMarcaDeTarea(Preferencias preferencias, Reloj reloj) async {
+  final DateTime ahora = reloj.ahora();
+  await preferencias.guardarUltimaTarea(ahora);
+
+  final DateTime? guardada = await preferencias.ultimaTarea();
+  if (guardada?.millisecondsSinceEpoch != ahora.millisecondsSinceEpoch) {
+    throw StateError(
+      'la marca no quedó guardada: escribí $ahora, leí $guardada',
+    );
+  }
+  debugPrint('[tareas] corrió en segundo plano y quedó guardado: $guardada');
+}
+
+/// Corre la tarea y dice si salió bien.
+///
+/// Devuelve `false` si algo falla, para que el sistema la reintente. Se
+/// espera TODO antes de devolver: apenas el worker responde, el sistema
+/// destruye el isolate, y una escritura que no terminó se pierde.
+Future<bool> ejecutarTareaDeFondo(
+  Preferencias preferencias,
+  Reloj reloj,
+) async {
+  try {
+    await dejarMarcaDeTarea(preferencias, reloj);
+    return true;
+  } catch (error) {
+    debugPrint('[tareas] falló, se reintenta: $error');
+    return false;
+  }
+}
+
+/// El punto de entrada de la tarea en segundo plano.
+///
+/// De NIVEL SUPERIOR y con `@pragma('vm:entry-point')`, las dos cosas:
+/// el sistema la busca por nombre al arrancar la app sin pantalla, y sin
+/// la anotación el compilador puede borrarla en release. Es el error que
+/// anda en debug y falla en release.
+@pragma('vm:entry-point')
+void callbackDispatcher() {
+  Workmanager().executeTask((String tarea, Map<String, dynamic>? datos) {
+    // Este isolate no comparte memoria con la app: no hay nada que
+    // recibir por constructor, se arma todo de cero. Sirve porque
+    // SharedPreferencesAsync no tiene caché.
+    return ejecutarTareaDeFondo(
+      Preferencias(SharedPreferencesAsync()),
+      const RelojDelSistema(),
+    );
+  });
+}
+
+/// Implementación real, con `workmanager`. Solo Android.
+///
+/// Por ahora la tarea solo deja una marca con la hora en que corrió:
+/// `ReporteService` es simulado y los reportes nunca quedan pendientes,
+/// así que todavía no hay nada que subir. El nombre del método es el del
+/// contrato, que sí es el definitivo.
+class TareasConWorkmanager implements ServicioDeTareas {
+  TareasConWorkmanager._();
+
+  static bool get _esAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  /// Registra el `callbackDispatcher` en el plugin. Se espera antes de
+  /// `runApp`.
+  static Future<TareasConWorkmanager> crear() async {
+    if (_esAndroid) await Workmanager().initialize(callbackDispatcher);
+    return TareasConWorkmanager._();
+  }
+
+  @override
+  Future<void> registrarEnvioDePendientes() async {
+    if (!_esAndroid) return;
+    await Workmanager().registerOneOffTask(
+      _nombreUnico,
+      _nombreDeTarea,
+      constraints: Constraints(networkType: NetworkType.connected),
+      // Si ya hay una esperando, no se encola otra.
+      existingWorkPolicy: ExistingWorkPolicy.keep,
+    );
+  }
+
+  @override
+  Future<void> cancelarTodo() async {
+    if (!_esAndroid) return;
+    await Workmanager().cancelAll();
   }
 }

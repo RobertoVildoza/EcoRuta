@@ -33,6 +33,7 @@ class Preferencias {
   static const String claveBorradorComentario = 'borrador_comentario';
   static const String claveCamara = 'camara_activada';
   static const String claveUbicacion = 'ubicacion_activada';
+  static const String claveUltimaTarea = 'ultima_tarea_en_segundo_plano';
 
   /// Las claves que son nuestras.
   ///
@@ -48,6 +49,7 @@ class Preferencias {
     claveBorradorComentario,
     claveCamara,
     claveUbicacion,
+    claveUltimaTarea,
   };
 
   // Avisos
@@ -109,6 +111,23 @@ class Preferencias {
 
   Future<void> guardarUbicacion(bool activada) =>
       _prefs.setBool(claveUbicacion, activada);
+
+  // Tareas en segundo plano
+
+  /// Cuándo corrió por última vez la tarea en segundo plano, o `null` si
+  /// nunca corrió.
+  ///
+  /// La escribe OTRO isolate —el de la tarea— y la lee la app: por eso
+  /// es una preferencia sin caché y no una variable. Va en milisegundos,
+  /// como todas las fechas del proyecto.
+  Future<DateTime?> ultimaTarea() async {
+    final int? milisegundos = await _prefs.getInt(claveUltimaTarea);
+    if (milisegundos == null) return null;
+    return DateTime.fromMillisecondsSinceEpoch(milisegundos);
+  }
+
+  Future<void> guardarUltimaTarea(DateTime cuando) =>
+      _prefs.setInt(claveUltimaTarea, cuando.millisecondsSinceEpoch);
 
   // Bienvenida
 

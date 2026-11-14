@@ -71,9 +71,7 @@ Future<void> main() async {
 
   final ServicioDeNotificaciones notificaciones =
       await NotificacionesConPlugin.crear();
-  // Simulada: escribe en consola lo que haría. El README explica cómo
-  // cambiarla; todos dependen de la clase abstracta.
-  final ServicioDeTareas tareas = TareasSimuladas();
+  final ServicioDeTareas tareas = await TareasConWorkmanager.crear();
 
   final ServicioDeConectividad conectividad = ConectividadConPlus();
 

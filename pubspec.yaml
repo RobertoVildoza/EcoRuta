@@ -50,6 +50,12 @@ dependencies:
   # días de la entrega; no la "actualices" sin subirlo antes.
   flutter_local_notifications: 22.3.1
 
+  # Tareas en segundo plano: corren con la app cerrada, cuando el sistema
+  # decide. Las usa un solo archivo (data/services/tareas_service.dart),
+  # en TareasConWorkmanager y el callbackDispatcher; el resto depende de
+  # la clase abstracta.
+  workmanager: ^0.10.10
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

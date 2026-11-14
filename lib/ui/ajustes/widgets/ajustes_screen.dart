@@ -45,14 +45,22 @@ class _AjustesScreenState extends State<AjustesScreen> {
     bus: widget.bus,
   );
 
+  late final AppLifecycleListener _cicloDeVida;
+
   @override
   void initState() {
     super.initState();
     unawaited(_ajustes.cargar());
+    // La tarea en segundo plano corre con la app cerrada: al volver hay
+    // que releer la marca, que esta pantalla lee una sola vez.
+    _cicloDeVida = AppLifecycleListener(
+      onResume: () => unawaited(_ajustes.cargar()),
+    );
   }
 
   @override
   void dispose() {
+    _cicloDeVida.dispose();
     _ajustes.dispose();
     super.dispose();
   }

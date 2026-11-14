@@ -58,6 +58,10 @@ class AjustesViewModel extends ChangeNotifier {
   bool _ubicacionActivada = false;
   bool get ubicacionActivada => _ubicacionActivada;
 
+  /// Cuándo corrió la última tarea en segundo plano; `null` si nunca.
+  DateTime? _ultimaTarea;
+  DateTime? get ultimaTarea => _ultimaTarea;
+
   bool _descartado = false;
 
   @override
@@ -103,6 +107,7 @@ class AjustesViewModel extends ChangeNotifier {
     _camaraActivada = await _preferencias.camaraActivada();
     _ubicacionActivada = await _preferencias.ubicacionActivada();
     _hayPermiso = await _notificaciones.hayPermiso();
+    _ultimaTarea = await _preferencias.ultimaTarea();
     _avisar();
   }
 

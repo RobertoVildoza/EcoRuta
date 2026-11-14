@@ -22,6 +22,13 @@ String fechaTexto(DateTime fecha) {
   return '$dia/$mes/${fecha.year}';
 }
 
+/// Fecha y hora: 06/10/2026 14:05.
+String fechaConHora(DateTime fecha) {
+  final String hora = fecha.hour.toString().padLeft(2, '0');
+  final String minutos = fecha.minute.toString().padLeft(2, '0');
+  return '${fechaTexto(fecha)} $hora:$minutos';
+}
+
 /// Cuántos días tardó en resolverse, para el detalle del reporte.
 String demoraTexto(int dias) {
   if (dias == 0) return 'Resuelto el mismo día';
