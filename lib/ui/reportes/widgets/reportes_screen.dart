@@ -44,7 +44,10 @@ class _ReportesScreenState extends State<ReportesScreen> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => DetalleScreen(reporte: reporte),
+            builder: (context) => DetalleScreen(
+              idDelReporte: reporte.id,
+              viewModel: widget.viewModel,
+            ),
           ),
         );
       case AccionDeReporte.destacar:

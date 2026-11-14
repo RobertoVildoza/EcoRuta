@@ -139,6 +139,12 @@ class ReportesViewModel extends ChangeNotifier {
         onTimeout: () {},
       );
     }
+    return reporteActual(id);
+  }
+
+  /// La versión actual del reporte [id], o `null` si ya no está en la
+  /// lista. Sin espera: es lo que lee una pantalla que ya está abierta.
+  Reporte? reporteActual(String id) {
     for (final Reporte reporte in _reportes) {
       if (reporte.id == id) return reporte;
     }

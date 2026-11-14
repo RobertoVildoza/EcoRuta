@@ -4,13 +4,47 @@ import '../../../domain/models/reporte.dart';
 import '../../core/formato.dart';
 import '../../core/foto_no_disponible.dart';
 import '../../core/tema.dart';
+import '../../reportes/view_models/reportes_viewmodel.dart';
 import '../../reportes/widgets/chip_estado.dart';
 
 /// El detalle de un reporte, con su línea de seguimiento.
 ///
-/// No tiene ViewModel: recibe el reporte ya armado y solo lo dibuja.
+/// Recibe el id y el ViewModel, y no un `Reporte`: un Reporte por
+/// constructor es una copia congelada, y la versión que cambia cuando el
+/// municipio mueve el caso vive en el ViewModel.
 class DetalleScreen extends StatelessWidget {
-  const DetalleScreen({super.key, required this.reporte});
+  const DetalleScreen({
+    super.key,
+    required this.idDelReporte,
+    required this.viewModel,
+  });
+
+  final String idDelReporte;
+  final ReportesViewModel viewModel;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: viewModel,
+      builder: (context, _) {
+        final Reporte? reporte = viewModel.reporteActual(idDelReporte);
+
+        // El reporte puede salir de la lista con el detalle abierto, por
+        // ejemplo al vaciar los reportes desde Ajustes.
+        if (reporte == null) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Reporte')),
+            body: const Center(child: Text('Este reporte ya no está.')),
+          );
+        }
+        return _Detalle(reporte: reporte);
+      },
+    );
+  }
+}
+
+class _Detalle extends StatelessWidget {
+  const _Detalle({required this.reporte});
 
   final Reporte reporte;
 

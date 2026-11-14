@@ -143,7 +143,12 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
     }
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => DetalleScreen(reporte: reporte)),
+      MaterialPageRoute(
+        builder: (context) => DetalleScreen(
+          idDelReporte: reporte.id,
+          viewModel: _reportesViewModel,
+        ),
+      ),
     );
   }
 
