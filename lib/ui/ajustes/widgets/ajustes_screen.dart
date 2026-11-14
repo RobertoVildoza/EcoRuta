@@ -7,6 +7,7 @@ import '../../../data/services/notificaciones_service.dart';
 import '../../../data/services/tareas_service.dart';
 import '../../../domain/eventos.dart';
 import '../../core/dialogos.dart';
+import '../../core/formato.dart';
 import '../../core/tema.dart';
 import '../../reportes/view_models/reportes_viewmodel.dart';
 import '../view_models/ajustes_viewmodel.dart';
@@ -230,6 +231,16 @@ class _AjustesScreenState extends State<AjustesScreen> {
                   child: Text(
                     'EcoRuta · versión 4.0\nDatos de demostración',
                     style: TextStyle(fontSize: 12, color: gris),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Text(
+                    _ajustes.ultimaTarea == null
+                        ? 'Última tarea en segundo plano: todavía no corrió'
+                        : 'Última tarea en segundo plano: '
+                              '${fechaConHora(_ajustes.ultimaTarea!)}',
+                    style: const TextStyle(fontSize: 12, color: gris),
                   ),
                 ),
               ],

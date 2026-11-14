@@ -67,6 +67,10 @@ const String _nombreDeTarea = 'marca-en-segundo-plano';
 /// Escribe, VUELVE A LEER lo escrito y recién ahí lo anuncia en el log:
 /// así la línea prueba que quedó guardado y no solo que se intentó. Si
 /// lo leído no coincide, lanza.
+///
+/// La relectura NO es redundante: esta tarea corre sin nadie mirando, y
+/// el log es lo único que dice si la escritura llegó al disco. Sacarla
+/// deja un "corrió" que no prueba nada.
 Future<void> dejarMarcaDeTarea(Preferencias preferencias, Reloj reloj) async {
   final DateTime ahora = reloj.ahora();
   await preferencias.guardarUltimaTarea(ahora);
