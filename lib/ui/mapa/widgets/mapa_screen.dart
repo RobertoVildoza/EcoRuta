@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../data/preferencias/preferencias.dart';
 import '../../../data/services/camara_service.dart';
+import '../../../data/services/geocodificacion_service.dart';
 import '../../../domain/deteccion_de_parecidos.dart';
 import '../../../domain/eventos.dart';
 import '../../../domain/models/punto.dart';
@@ -27,6 +28,7 @@ class MapaScreen extends StatelessWidget {
     required this.onActualizar,
     required this.preferencias,
     required this.camara,
+    required this.geocodificacion,
     required this.bus,
   });
 
@@ -41,6 +43,7 @@ class MapaScreen extends StatelessWidget {
 
   /// Viaja hasta la pantalla de nuevo reporte, que es la que la usa.
   final ServicioDeCamara camara;
+  final ServicioDeGeocodificacion geocodificacion;
 
   /// Viaja hasta la pantalla de nuevo reporte, que publica en él.
   final BusDeEventos bus;
@@ -58,6 +61,7 @@ class MapaScreen extends StatelessWidget {
         builder: (context) => NuevoReporteScreen(
           preferencias: preferencias,
           camara: camara,
+          geocodificacion: geocodificacion,
           bus: bus,
         ),
       ),

@@ -56,6 +56,11 @@ dependencies:
   # la clase abstracta.
   workmanager: ^0.10.10
 
+  # Pedidos HTTP. Lo usa un solo archivo
+  # (data/services/geocodificacion_service.dart). Se eligió en lugar de
+  # dart:io porque ese no existe en la web y rompe la compilación.
+  http: ^1.6.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

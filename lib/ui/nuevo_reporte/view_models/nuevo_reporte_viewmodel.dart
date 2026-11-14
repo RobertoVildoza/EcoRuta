@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../data/preferencias/preferencias.dart';
 import '../../../data/services/camara_service.dart';
+import '../../../data/services/geocodificacion_service.dart';
 import '../../../data/services/llamada_service.dart';
 import '../../../data/services/ubicacion_service.dart';
 import '../../../domain/eventos.dart';
@@ -32,6 +35,9 @@ class NuevoReporteViewModel extends ChangeNotifier {
     // inyectar la real dejaría la app andando con un botón que no abre
     // nada. Que no compile es mejor que fallar sin aviso.
     required ServicioDeCamara camara,
+    // Sin valor por defecto, por la misma razón: una simulada que se
+    // cuela en producción devuelve siempre la misma calle.
+    required ServicioDeGeocodificacion geocodificacion,
     Preferencias? preferencias,
     BusDeEventos? bus,
   }) : _llamadaService = llamadaService,
@@ -39,6 +45,7 @@ class NuevoReporteViewModel extends ChangeNotifier {
        _politicas = politicas,
        _ubicacion = ubicacion,
        _camara = camara,
+       _geocodificacion = geocodificacion,
        _preferencias = preferencias,
        _bus = bus;
 
@@ -47,6 +54,7 @@ class NuevoReporteViewModel extends ChangeNotifier {
   final Politicas _politicas;
   final ServicioDeUbicacion _ubicacion;
   final ServicioDeCamara _camara;
+  final ServicioDeGeocodificacion _geocodificacion;
   final Preferencias? _preferencias;
   final BusDeEventos? _bus;
 
@@ -168,14 +176,24 @@ class NuevoReporteViewModel extends ChangeNotifier {
   /// cuadrilla encuentre el pozo, y corto como para que entre en una
   /// línea.
   ///
-  /// Se muestra la coordenada y no una calle porque convertir una en
-  /// otra necesita geocodificación inversa, que es un servicio aparte
-  /// que el municipio todavía no nos dio. La coordenada igual es el
-  /// dato más útil de los dos: con ella se llega al lugar exacto.
+  /// La coordenada sale en el acto; la calle llega después, si llega
+  /// (ver [calle]). La coordenada igual es el dato más útil de los dos:
+  /// con ella se llega al lugar exacto.
   String? get ubicacionComoTexto {
     if (!hayUbicacion) return null;
     return '${_latitud!.toStringAsFixed(6)}, ${_longitud!.toStringAsFixed(6)}';
   }
+
+  /// La calle de la coordenada, o null si todavía no llegó o no hay.
+  ///
+  /// Llega sola, después de [ubicarme]: nada espera por ella.
+  String? _calle;
+  String? get calle => _calle;
+
+  /// Cuál es el pedido de calle vigente. Sirve para descartar la
+  /// respuesta de uno viejo: si el vecino quitó la ubicación mientras
+  /// Nominatim pensaba, esa calle ya no corresponde a nada.
+  int _pedidoDeCalle = 0;
 
   /// Le pide la ubicación al teléfono y la guarda para el reporte.
   ///
@@ -203,6 +221,8 @@ class NuevoReporteViewModel extends ChangeNotifier {
         _latitud = latitud;
         _longitud = longitud;
         _mensajeDeUbicacion = 'Listo, tomamos tu ubicación.';
+        // Sin await a propósito: el formulario no espera a Nominatim.
+        unawaited(_buscarCalle(latitud, longitud));
 
       case GpsApagado():
         _mensajeDeUbicacion =
@@ -238,6 +258,29 @@ class NuevoReporteViewModel extends ChangeNotifier {
     return resultado;
   }
 
+  /// Un solo pedido por cada ubicación tomada. Si falla o no hay calle,
+  /// no pasa nada: la coordenada ya está.
+  Future<void> _buscarCalle(double latitud, double longitud) async {
+    final int pedido = ++_pedidoDeCalle;
+    _calle = null;
+
+    final ResultadoDeGeocodificacion resultado = await _geocodificacion
+        .direccionDe(latitud: latitud, longitud: longitud);
+
+    // Cerró el formulario o quitó la ubicación mientras esperaba.
+    if (_descartado || pedido != _pedidoDeCalle) return;
+
+    switch (resultado) {
+      case DireccionEncontrada(:final direccion):
+        _calle = direccion;
+        _avisar();
+      case SinDireccion():
+        break;
+      case NoSePudoConsultar(:final detalle):
+        debugPrint('[geocodificacion] sin calle: $detalle');
+    }
+  }
+
   /// Abre los ajustes del sistema, para el "no" definitivo.
   Future<void> abrirAjustesDeUbicacion() {
     return _ubicacion.abrirAjustesDelSistema();
@@ -247,6 +290,8 @@ class NuevoReporteViewModel extends ChangeNotifier {
   void olvidarUbicacion() {
     _latitud = null;
     _longitud = null;
+    _calle = null;
+    _pedidoDeCalle++;
     _mensajeDeUbicacion = null;
     _necesitaAjustes = false;
     _avisar();

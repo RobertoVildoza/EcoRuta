@@ -39,6 +39,7 @@ Future<({Preferencias preferencias, CamaraFalsa camara})> _abrirFormulario(
       home: NuevoReporteScreen(
         preferencias: preferencias,
         camara: camara,
+        geocodificacion: GeocodificacionFalsa(),
         bus: bus,
       ),
     ),

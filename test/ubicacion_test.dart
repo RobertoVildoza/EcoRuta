@@ -27,6 +27,7 @@ void main() {
       final ubicacion = UbicacionFalsa();
       final vm = NuevoReporteViewModel(
         camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
         ubicacion: ubicacion,
       );
 
@@ -44,6 +45,7 @@ void main() {
     test('la ubicación tomada viaja al reporte', () async {
       final vm = NuevoReporteViewModel(
         camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
         ubicacion: UbicacionFalsa(),
       );
       vm.elegirTipo('Pozo o bache');
@@ -63,6 +65,7 @@ void main() {
     test('tomar la ubicación alcanza para poder enviar', () async {
       final vm = NuevoReporteViewModel(
         camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
         ubicacion: UbicacionFalsa(),
       );
       vm.elegirTipo('Pozo o bache');
@@ -83,6 +86,7 @@ void main() {
     test('la coordenada se escribe con seis decimales', () async {
       final vm = NuevoReporteViewModel(
         camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
         ubicacion: UbicacionFalsa(
           resultado: const UbicacionObtenida(latitud: -32.89, longitud: -68.8),
         ),
@@ -100,6 +104,7 @@ void main() {
     test('sin dirección escrita, la coordenada queda de dirección', () async {
       final vm = NuevoReporteViewModel(
         camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
         ubicacion: UbicacionFalsa(),
       );
       vm.elegirTipo('Pozo o bache');
@@ -118,6 +123,7 @@ void main() {
     test('lo que escribió el vecino le gana a la coordenada', () async {
       final vm = NuevoReporteViewModel(
         camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
         ubicacion: UbicacionFalsa(),
       );
       vm.elegirTipo('Pozo o bache');
@@ -140,6 +146,7 @@ void main() {
     test('sin ubicación el reporte se arma igual', () {
       final vm = NuevoReporteViewModel(
         camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
         ubicacion: UbicacionFalsa(),
       );
       vm.elegirTipo('Pozo o bache');
@@ -166,6 +173,7 @@ void main() {
       for (final ResultadoDeUbicacion caso in casos) {
         final vm = NuevoReporteViewModel(
           camara: const CamaraSimulada(),
+          geocodificacion: GeocodificacionFalsa(),
           ubicacion: UbicacionFalsa(resultado: caso),
         );
 
@@ -196,6 +204,7 @@ void main() {
       ]) {
         final vm = NuevoReporteViewModel(
           camara: const CamaraSimulada(),
+          geocodificacion: GeocodificacionFalsa(),
           ubicacion: UbicacionFalsa(resultado: caso),
         );
         await vm.habilitarUbicacion();
@@ -209,6 +218,7 @@ void main() {
 
       final vm = NuevoReporteViewModel(
         camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
         ubicacion: UbicacionFalsa(resultado: const PermisoNegadoParaSiempre()),
       );
       await vm.habilitarUbicacion();
@@ -227,6 +237,7 @@ void main() {
       );
       final vm = NuevoReporteViewModel(
         camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
         ubicacion: ubicacion,
       );
 
@@ -246,6 +257,7 @@ void main() {
       );
       final vm = NuevoReporteViewModel(
         camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
         ubicacion: ubicacion,
       );
       await vm.habilitarUbicacion();
@@ -269,6 +281,7 @@ void main() {
     test('olvidarUbicacion borra todo lo de la ubicación', () async {
       final vm = NuevoReporteViewModel(
         camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
         ubicacion: UbicacionFalsa(),
       );
       await vm.habilitarUbicacion();
@@ -287,6 +300,7 @@ void main() {
     test('mientras busca avisa que está buscando', () async {
       final vm = NuevoReporteViewModel(
         camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
         ubicacion: UbicacionFalsa(),
       );
       await vm.habilitarUbicacion();
@@ -305,6 +319,7 @@ void main() {
     test('ubicarme no explota si la pantalla ya se cerró', () async {
       final vm = NuevoReporteViewModel(
         camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
         ubicacion: UbicacionFalsa(),
       );
 

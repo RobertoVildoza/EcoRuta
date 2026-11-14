@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../../data/preferencias/preferencias.dart';
 import '../../../data/services/camara_service.dart';
+import '../../../data/services/geocodificacion_service.dart';
+import '../../../data/services/ubicacion_service.dart';
 import '../../../domain/eventos.dart';
 import '../../../domain/models/borrador.dart';
 import '../../../domain/models/reporte.dart';
@@ -22,11 +24,15 @@ class NuevoReporteScreen extends StatefulWidget {
     super.key,
     required this.preferencias,
     required this.camara,
+    required this.geocodificacion,
     required this.bus,
+    this.ubicacion = const UbicacionConGeolocator(),
   });
 
   final Preferencias preferencias;
   final ServicioDeCamara camara;
+  final ServicioDeGeocodificacion geocodificacion;
+  final ServicioDeUbicacion ubicacion;
 
   /// Para avisarle a Ajustes cuando el vecino autoriza algo acá.
   final BusDeEventos bus;
@@ -42,8 +48,16 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
   late final NuevoReporteViewModel _viewModel = NuevoReporteViewModel(
     preferencias: widget.preferencias,
     camara: widget.camara,
+    geocodificacion: widget.geocodificacion,
+    ubicacion: widget.ubicacion,
     bus: widget.bus,
   );
+
+  /// Lo último que escribió esta pantalla en el campo de dirección (la
+  /// coordenada, y después la calle), o null si el campo es del vecino.
+  /// Mientras el campo siga igual a esto, nadie lo tocó y se puede
+  /// reemplazar sin pisar nada.
+  String? _textoPropio;
 
   /// Escucha el ciclo de vida de la app, no el del widget.
   late final AppLifecycleListener _cicloDeVida;
@@ -63,12 +77,14 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
     // cuando termina. `unawaited` lo deja dicho en el código.
     unawaited(_restaurarBorrador());
     unawaited(_viewModel.cargarAutorizaciones());
+    _viewModel.addListener(_alLlegarLaCalle);
   }
 
   @override
   void dispose() {
     // El listener del ciclo de vida también es una suscripción.
     _cicloDeVida.dispose();
+    _viewModel.removeListener(_alLlegarLaCalle);
     _direccion.dispose();
     _comentario.dispose();
     _viewModel.dispose();
@@ -141,12 +157,12 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
     );
   }
 
-  /// Busca la ubicación y, si la encuentra, completa el campo vacío.
+  /// Busca la ubicación y, si la encuentra, completa el campo vacío con
+  /// la coordenada, en el acto. La calle la reemplaza después, si llega
+  /// (ver [_alLlegarLaCalle]).
   ///
-  /// Escribe la coordenada y no una calle porque convertir una en otra
-  /// necesita geocodificación inversa, que no tenemos. Si el vecino ya
-  /// había escrito algo, no se lo pisamos: lo que él sabe del lugar
-  /// vale más que un par de números.
+  /// Si el vecino ya había escrito algo, no se lo pisamos: lo que él sabe
+  /// del lugar vale más que un par de números.
   Future<void> _ubicarme() async {
     final bool puede = await _autorizado(
       yaActivada: _viewModel.ubicacionActivada,
@@ -165,16 +181,33 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
 
     final String? coordenada = _viewModel.ubicacionComoTexto;
     if (coordenada != null && _direccion.text.trim().isEmpty) {
-      _direccion.text = coordenada;
+      _escribirPropio(coordenada);
     }
   }
 
-  /// Tira la ubicación y, si el campo tenía la coordenada que pusimos
-  /// nosotros, también la saca. Lo que haya escrito el vecino se queda.
+  void _escribirPropio(String texto) {
+    _direccion.text = texto;
+    _textoPropio = texto;
+  }
+
+  /// Cuando llega la calle, reemplaza a la coordenada, pero solo si el
+  /// campo sigue como lo dejamos nosotros. Si el vecino escribió algo en
+  /// el medio, o lo borró, el campo es suyo.
+  void _alLlegarLaCalle() {
+    final String? calle = _viewModel.calle;
+    if (calle == null || _textoPropio == null) return;
+    if (_direccion.text != _textoPropio || calle == _textoPropio) return;
+    _escribirPropio(calle);
+  }
+
+  /// Tira la ubicación y, si el campo tenía lo que pusimos nosotros (la
+  /// coordenada o la calle), también lo saca. Lo que haya escrito el
+  /// vecino se queda.
   void _quitarUbicacion() {
-    if (_direccion.text == _viewModel.ubicacionComoTexto) {
+    if (_textoPropio != null && _direccion.text == _textoPropio) {
       _direccion.clear();
     }
+    _textoPropio = null;
     _viewModel.olvidarUbicacion();
   }
 
@@ -522,10 +555,9 @@ class _BloqueDeUbicacion extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    // La coordenada, a la vista. Al campo de dirección
-                    // solo entra si estaba vacío, así que si el vecino
-                    // ya había escrito algo este es el único lugar
-                    // donde puede ver qué tomamos.
+                    // La coordenada, siempre a la vista, aunque el campo
+                    // de dirección muestre la calle o lo que escribió el
+                    // vecino: es el respaldo de lo que tomamos.
                     Text(
                       viewModel.ubicacionComoTexto ?? '',
                       style: const TextStyle(fontSize: 12, color: gris),

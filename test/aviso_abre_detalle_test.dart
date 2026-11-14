@@ -109,6 +109,7 @@ void main() {
             tareas: TareasFalsas(),
             conectividad: ConectividadFalsa(),
             camara: CamaraFalsa(),
+            geocodificacion: GeocodificacionFalsa(),
             bus: bus,
             preferencias: preferenciasEnMemoria(),
           ),

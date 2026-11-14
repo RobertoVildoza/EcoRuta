@@ -146,6 +146,7 @@ void main() {
     test('el reporte que arma lleva la foto sacada', () async {
       final vm = NuevoReporteViewModel(
         camara: CamaraFalsa(),
+        geocodificacion: GeocodificacionFalsa(),
         preferencias: preferenciasEnMemoria(),
       );
       await vm.habilitarCamara();
@@ -161,7 +162,10 @@ void main() {
     });
 
     test('sin foto, el reporte sale sin foto', () {
-      final vm = NuevoReporteViewModel(camara: CamaraFalsa());
+      final vm = NuevoReporteViewModel(
+        camara: CamaraFalsa(),
+        geocodificacion: GeocodificacionFalsa(),
+      );
       vm.elegirTipo(tiposDeIncidente.first);
 
       final reporte = vm.crearReporte(direccion: 'Mitre 100', comentario: '');

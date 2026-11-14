@@ -61,7 +61,10 @@ void main() {
   group('NuevoReporteViewModel con la cámara', () {
     test('apagada, no saca la foto ni abre la cámara', () async {
       final camara = CamaraFalsa();
-      final vm = NuevoReporteViewModel(camara: camara);
+      final vm = NuevoReporteViewModel(
+        camara: camara,
+        geocodificacion: GeocodificacionFalsa(),
+      );
 
       final resultado = await vm.sacarFoto();
 
@@ -74,7 +77,10 @@ void main() {
 
     test('habilitada, saca la foto y la guarda', () async {
       final camara = CamaraFalsa();
-      final vm = NuevoReporteViewModel(camara: camara);
+      final vm = NuevoReporteViewModel(
+        camara: camara,
+        geocodificacion: GeocodificacionFalsa(),
+      );
 
       await vm.habilitarCamara();
       await vm.sacarFoto();
@@ -87,7 +93,10 @@ void main() {
 
     test('si falla, deja el mensaje y la foto anterior se queda', () async {
       final camara = CamaraFalsa();
-      final vm = NuevoReporteViewModel(camara: camara);
+      final vm = NuevoReporteViewModel(
+        camara: camara,
+        geocodificacion: GeocodificacionFalsa(),
+      );
       await vm.habilitarCamara();
       await vm.sacarFoto();
       final anterior = vm.foto;
@@ -103,7 +112,10 @@ void main() {
 
     test('una foto posterior que sale bien limpia el error viejo', () async {
       final camara = CamaraFalsa(resultado: const NoSePudoSacarFoto());
-      final vm = NuevoReporteViewModel(camara: camara);
+      final vm = NuevoReporteViewModel(
+        camara: camara,
+        geocodificacion: GeocodificacionFalsa(),
+      );
       await vm.habilitarCamara();
       await vm.sacarFoto();
       expect(vm.mensajeDeFoto, isNotNull);
@@ -119,7 +131,10 @@ void main() {
 
     test('si el vecino cancela, no pasa nada', () async {
       final camara = CamaraFalsa(resultado: const SinFoto());
-      final vm = NuevoReporteViewModel(camara: camara);
+      final vm = NuevoReporteViewModel(
+        camara: camara,
+        geocodificacion: GeocodificacionFalsa(),
+      );
       await vm.habilitarCamara();
 
       await vm.sacarFoto();
@@ -134,6 +149,7 @@ void main() {
       final preferencias = preferenciasEnMemoria();
       final vm = NuevoReporteViewModel(
         camara: CamaraFalsa(),
+        geocodificacion: GeocodificacionFalsa(),
         preferencias: preferencias,
       );
 
@@ -150,6 +166,7 @@ void main() {
       });
       final vm = NuevoReporteViewModel(
         camara: CamaraFalsa(),
+        geocodificacion: GeocodificacionFalsa(),
         preferencias: preferencias,
       );
       expect(vm.camaraActivada, isFalse);
@@ -168,6 +185,7 @@ void main() {
       final ubicacion = UbicacionFalsa();
       final vm = NuevoReporteViewModel(
         camara: CamaraFalsa(),
+        geocodificacion: GeocodificacionFalsa(),
         ubicacion: ubicacion,
       );
 
@@ -185,6 +203,7 @@ void main() {
       final preferencias = preferenciasEnMemoria();
       final vm = NuevoReporteViewModel(
         camara: CamaraFalsa(),
+        geocodificacion: GeocodificacionFalsa(),
         preferencias: preferencias,
       );
 
@@ -250,6 +269,7 @@ void main() {
         expect(ajustes.camaraActivada, isFalse);
         final formulario = NuevoReporteViewModel(
           camara: CamaraFalsa(),
+          geocodificacion: GeocodificacionFalsa(),
           preferencias: preferencias,
           bus: bus,
         );
@@ -280,6 +300,7 @@ void main() {
         await ajustes.cargar();
         final formulario = NuevoReporteViewModel(
           camara: CamaraFalsa(),
+          geocodificacion: GeocodificacionFalsa(),
           preferencias: preferencias,
           bus: bus,
         );

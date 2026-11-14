@@ -12,14 +12,20 @@ import 'fakes.dart';
 void main() {
   group('validar', () {
     test('sin tipo elegido, pide el tipo', () {
-      final vm = NuevoReporteViewModel(camara: const CamaraSimulada());
+      final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
+      );
 
       expect(vm.validar('Av. San Martín 1240'), isNotNull);
       expect(vm.hayTipoElegido, isFalse);
     });
 
     test('con tipo pero sin dirección ni ubicación, pide el dónde', () {
-      final vm = NuevoReporteViewModel(camara: const CamaraSimulada());
+      final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
+      );
       vm.elegirTipo(tipoAccidente);
 
       // Solo que haya error, no el texto exacto: afirmar la redacción
@@ -30,7 +36,10 @@ void main() {
     });
 
     test('con tipo y dirección, no hay error', () {
-      final vm = NuevoReporteViewModel(camara: const CamaraSimulada());
+      final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
+      );
       vm.elegirTipo(tipoAccidente);
 
       expect(vm.validar('Mitre 100'), isNull);
@@ -39,7 +48,10 @@ void main() {
 
   group('tipo elegido', () {
     test('elegirTipo avisa a quien escucha', () {
-      final vm = NuevoReporteViewModel(camara: const CamaraSimulada());
+      final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
+      );
       var avisos = 0;
       vm.addListener(() => avisos++);
 
@@ -50,7 +62,10 @@ void main() {
     });
 
     test('esAccidente solo es cierto con el tipo del siniestro', () {
-      final vm = NuevoReporteViewModel(camara: const CamaraSimulada());
+      final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
+      );
 
       vm.elegirTipo('Pozo o bache');
       expect(vm.esAccidente, isFalse);
@@ -65,6 +80,7 @@ void main() {
       final discador = LlamadaFalsa();
       final vm = NuevoReporteViewModel(
         camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
         llamadaService: discador,
       );
 
@@ -78,6 +94,7 @@ void main() {
       final discador = LlamadaFalsa();
       final vm = NuevoReporteViewModel(
         camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
         llamadaService: discador,
         politicas: const PoliticasFalsas(),
       );
@@ -91,6 +108,7 @@ void main() {
     test('si el sistema no abre el discador, devuelve false', () async {
       final vm = NuevoReporteViewModel(
         camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
         llamadaService: LlamadaFalsa(abre: false),
       );
 
@@ -100,6 +118,7 @@ void main() {
     test('donde no se puede llamar, no se ofrece el botón', () {
       final vm = NuevoReporteViewModel(
         camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
         capacidades: const CapacidadesFalsas(puedeLlamar: false),
       );
 
@@ -109,7 +128,10 @@ void main() {
 
   group('crearReporte', () {
     test('nace pendiente, sin número y sin zona', () {
-      final vm = NuevoReporteViewModel(camara: const CamaraSimulada());
+      final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
+      );
       vm.elegirTipo('Pozo o bache');
 
       final Reporte nuevo = vm.crearReporte(
@@ -125,7 +147,10 @@ void main() {
     });
 
     test('recorta los espacios de lo que escribió el vecino', () {
-      final vm = NuevoReporteViewModel(camara: const CamaraSimulada());
+      final vm = NuevoReporteViewModel(
+        camara: const CamaraSimulada(),
+        geocodificacion: GeocodificacionFalsa(),
+      );
       vm.elegirTipo('Pozo o bache');
 
       final Reporte nuevo = vm.crearReporte(

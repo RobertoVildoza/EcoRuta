@@ -7,6 +7,7 @@ import 'package:ecoruta/data/preferencias/preferencias.dart';
 import 'package:ecoruta/data/repositories/reporte_repository.dart';
 import 'package:ecoruta/data/services/camara_service.dart';
 import 'package:ecoruta/data/services/conectividad_service.dart';
+import 'package:ecoruta/data/services/geocodificacion_service.dart';
 import 'package:ecoruta/data/services/llamada_service.dart';
 import 'package:ecoruta/data/services/notificaciones_service.dart';
 import 'package:ecoruta/data/services/reloj.dart';
@@ -486,6 +487,35 @@ class CamaraFalsa implements ServicioDeCamara {
   @override
   Future<ResultadoDeFoto> sacarFoto() async {
     pedidos++;
+    return resultado;
+  }
+}
+
+// ---------------------------------------------------------------------
+// Geocodificación
+// ---------------------------------------------------------------------
+
+/// Devuelve lo que la prueba le indique, y por defecto "sin calle": así
+/// las pruebas que no hablan de la calle ven el campo como siempre.
+///
+/// Si la prueba pone un [espera], la respuesta no sale hasta que se
+/// complete: es lo que permite escribir en el campo "mientras tanto".
+class GeocodificacionFalsa implements ServicioDeGeocodificacion {
+  GeocodificacionFalsa({this.resultado = const SinDireccion(), this.espera});
+
+  ResultadoDeGeocodificacion resultado;
+  final Completer<void>? espera;
+
+  /// Cuántas veces se preguntó.
+  int pedidos = 0;
+
+  @override
+  Future<ResultadoDeGeocodificacion> direccionDe({
+    required double latitud,
+    required double longitud,
+  }) async {
+    pedidos++;
+    await espera?.future;
     return resultado;
   }
 }
