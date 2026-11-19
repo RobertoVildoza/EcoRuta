@@ -1,4 +1,4 @@
-# EcoRuta 5.0
+# EcoRuta 6.0
 
 App ciudadana del Programa EcoRuta: consultar cortes de calle y obras en
 la vía pública, y reportar incidentes viales al municipio.
@@ -31,34 +31,71 @@ con la cámara del teléfono, **los avisos** y **la tarea en segundo
 plano** con sus plugins (3.13 y 3.14), y **la calle** en lugar de la
 coordenada, con geocodificación inversa (3.17). Suma el control de
 privacidad de Ajustes (3.18) y una build de release firmada (3.19). Lo
-único que sigue simulado es el servidor: ver el punto 1 de la sección 6.
+único que seguía simulado era el servidor.
 
-51 archivos en `lib/`, 27 de pruebas, 237 pruebas en verde.
+La versión 6.0 lo reemplaza: los reportes viven en **Firestore**, el
+seguimiento de cada uno llega en vivo desde ahí, y un reporte cargado sin
+red queda de verdad pendiente de envío. La tarea en segundo plano ya no
+solo deja una marca: sube los pendientes con la app cerrada (3.14).
+
+56 archivos en `lib/`, 30 de pruebas, 284 pruebas en verde.
 
 ---
 
 ## 1. Cómo correrlo
 
-El proyecto se entrega solo con `lib/`, `test/`, `pubspec.yaml` y
-`analysis_options.yaml`. Las carpetas de plataforma (`android/`, `ios/`,
-`web/`) las genera Flutter:
+El repositorio se entrega completo, listo para correr: `lib/`, `test/`,
+`assets/`, `pubspec.yaml` y `pubspec.lock`, `analysis_options.yaml`,
+`firebase.json`, y las carpetas de plataforma **`android/`** y **`web/`**,
+con los permisos, el Gradle y la configuración de Firebase ya puestos (ver
+más abajo). También son parte de la entrega, no un detalle:
+`CONVENCIONES.md`, **`.claude/`** con las skills del proyecto y
+**`.agents/`** con la skill oficial de Flutter que se conservó (ver
+`.agents/skills/README.md`).
+**`ios/` no está**: nunca se generó ni se probó en iPhone. Si hiciera
+falta, se crea con `flutter create --platforms=ios .` y hay que repetir
+lo de iOS que figura en las secciones siguientes (el `Info.plist` del
+discador).
 
 ```bash
-flutter create --org ar.gob.mendoza --project-name ecoruta ecoruta_app
-# copiar lib/, test/, pubspec.yaml, analysis_options.yaml y assets/
-# dentro de ecoruta_app/, sobreescribiendo los que crea Flutter
-cd ecoruta_app
+git clone https://github.com/RobertoVildoza/EcoRuta.git
+cd EcoRuta
 flutter pub get
 flutter run
 ```
+
+El repositorio es privado. Quien no tenga acceso recibe el proyecto en un
+zip armado con:
+
+```bash
+git archive --format=zip -o ../EcoRuta_v2.zip HEAD
+```
+
+Eso exporta solo los archivos commiteados, así que el zip no incluye
+`build/`, `.dart_tool/`, `android/key.properties` ni el keystore.
+
+Para compilar en **release** hace falta `android/key.properties`, que no
+está en el repo. Sin él, Gradle firma con la clave de debug; ya está
+resuelto en `build.gradle.kts` y no hay que hacer nada (ver 3.19).
+
+**Firebase.** Los reportes viven en Firestore, y el repositorio ya trae lo
+que lo conecta: `lib/firebase_options.dart` y
+`android/app/google-services.json` están commiteados (no los ignora
+`.gitignore`), y el plugin de Gradle `com.google.gms.google-services`
+está en `android/settings.gradle.kts` y en `android/app/build.gradle.kts`.
+Quien clona el repositorio no tiene que configurar nada: `flutter pub get`
+y `flutter run` alcanzan, y la app habla con ese proyecto de Firebase.
+Para usar otro proyecto de Firebase: `flutterfire configure`, que
+regenera los dos archivos.
 
 Las dependencias ya están en el `pubspec.yaml`, así que `flutter pub get`
 alcanza: `shared_preferences`, `sqflite`, `path` y `connectivity_plus`
 de la 3.0, más `flutter_map`, `latlong2` y `geolocator` de la 4.0, y
 `sqflite_common_ffi` para las pruebas. Después se sumaron `image_picker`
 e `image` (la foto), `http` (la calle, vía Nominatim),
-`flutter_local_notifications` (los avisos) y `workmanager` (la tarea en
-segundo plano).
+`flutter_local_notifications` (los avisos), `workmanager` (la tarea en
+segundo plano) y, de la 6.0, `firebase_core` y `cloud_firestore` (los
+reportes, en Firestore).
 
 `flutter_local_notifications` está **fijada en la 22.3.1**, sin `^`: la
 23.x pide `compileSdk` 37 y Android Gradle Plugin 9.1.1, y este proyecto
@@ -67,9 +104,10 @@ herramientas; mientras no se decida eso, se queda donde anda.
 
 A diferencia de las de la 3.0, **las nuevas sí necesitan tocar el
 `AndroidManifest.xml`**: internet para que el mapa descargue sus
-imágenes, ubicación para el GPS y el permiso de notificaciones. Están en
-la sección que sigue. Gradle, solo una vez: los avisos piden activar el
-*core library desugaring* en `android/app/build.gradle.kts`.
+imágenes, ubicación para el GPS y el permiso de notificaciones. En
+`android/` ya están puestos, igual que el *core library desugaring* que
+piden los avisos en `android/app/build.gradle.kts`. Las secciones que
+siguen los explican, por si hay que rehacer la plataforma.
 
 Antes de entregar:
 
@@ -143,6 +181,8 @@ Tres aclaraciones que cuestan una tarde si no se saben:
 ```
 lib/
 ├── main.dart                     arma el árbol y crea todas las piezas
+├── tarea_de_fondo.dart           el segundo punto de armado: la tarea en segundo plano
+├── firebase_options.dart         generado por flutterfire configure
 ├── domain/                       Dart puro, sin Flutter
 │   ├── models/
 │   │   ├── reporte.dart              + aFila / desdeFila (SQLite)
@@ -159,7 +199,8 @@ lib/
 │   └── politicas.dart
 ├── data/
 │   ├── services/                 hablan con el "afuera", sin estado
-│   │   ├── reporte_service.dart      datos crudos; Stream de estados
+│   │   ├── reporte_service.dart      abstracta + simulado; datos crudos; Stream de estados
+│   │   ├── reporte_service_firestore.dart  el real: las colecciones de Firestore
 │   │   ├── llamada_service.dart      abre el discador del teléfono
 │   │   ├── notificaciones_service.dart  abstracta + flutter_local_notifications + simulada
 │   │   ├── tareas_service.dart       abstracta + workmanager + simulada
@@ -176,7 +217,8 @@ lib/
 │   │   └── punto_dao.dart
 │   └── repositories/             la verdad de los datos + caché
 │       ├── reporte_repository.dart
-│       └── reporte_repository_remoto.dart
+│       ├── reporte_repository_remoto.dart
+│       └── subida_de_pendientes.dart  sube los pendientes de la base (la usa la tarea de fondo)
 └── ui/
     ├── core/                     tema, medidas, formato, diálogos
     │   ├── mendoza.dart          dónde centrar el mapa y cuánto acercarlo
@@ -212,8 +254,9 @@ Nadie mira hacia atrás. En concreto:
   lectura, así que tocarla no cambia nada adentro.
 - **Las vistas** no crean sus dependencias: las reciben por constructor.
 
-`ReporteRepository` es abstracto y tiene dos implementaciones: la
-simulada que usa la app y `RepositorioFalso` en `test/fakes.dart`. Por
+`ReporteRepository` es abstracto y tiene dos implementaciones: la que
+usa la app, `ReporteRepositoryRemoto`, y `RepositorioFalso` en
+`test/fakes.dart`. Por
 eso las pruebas corren sin red y sin esperar los retardos.
 
 ---
@@ -519,12 +562,13 @@ justamente lo que significa refrescar.
 
 **Y lo que el municipio no conoce, no se pisa.** `refrescar()` trae la
 lista del municipio y la guarda, pero antes se queda con los reportes
-que ya estaban y que esa lista no trae: son los que cargó el vecino,
-que sin servidor no existen en ningún otro lado que este teléfono.
+que ya estaban y que esa lista no trae: son los que cargó el vecino y
+no subieron todavía, que mientras tanto no existen en ningún otro lado
+que este teléfono.
 Antes de eso, tocar Actualizar —o simplemente volver a la app, que
 refresca sola— borraba de la base lo que el vecino acababa de cargar.
-Sin servidor no hay forma de distinguir un reporte del vecino de una
-copia vieja del municipio, así que el criterio es prudente: lo que la
+La lista no distingue un reporte del vecino de una copia vieja del
+municipio, así que el criterio es prudente: lo que la
 respuesta no trae, se conserva. Perder una copia vieja no cuesta nada;
 perder lo que cargó el vecino, sí.
 
@@ -543,14 +587,17 @@ actualiza sola.
 
 Es el caso de libro para distinguir un `Future` de un `Stream`:
 
-- `enviarPendiente()` pregunta una vez y recibe **una** respuesta: el
-  número que le asignó el municipio. Eso es un `Future`.
+- `enviarPendiente()` pregunta una vez y recibe **una** respuesta: que
+  el reporte salió. El número lo asigna el municipio y llega después,
+  con `refrescar()`. Eso es un `Future`.
 - `seguirEstado()` no pregunta nada y recibe **muchas**, a medida que
   van ocurriendo. Eso es un `Stream`.
 
-`ReporteService.seguirReporte` es una función `async*` que emite con
-`yield` el nombre crudo de cada estado, como vendría del servidor. El
-repositorio lo recorre con `await for`, lo convierte en `EstadoReporte`,
+`ReporteService.seguirReporte` devuelve un `Stream` con el nombre crudo
+de cada estado. En `ReporteServiceSimulado` es una función `async*` que
+emite con `yield`; en `ReporteServiceFirestore` es `snapshots()` sobre
+el documento del reporte, que emite el estado actual apenas uno se
+suscribe y después cada cambio. El repositorio lo recorre con `await for`, lo convierte en `EstadoReporte`,
 lo guarda en la caché y en la base, y recién ahí lo emite con `yield`.
 El ViewModel se suscribe con `listen`, actualiza su lista y avisa.
 
@@ -580,7 +627,8 @@ vecino. No avisamos en `recibido` —lo acaba de cargar él— ni en
 `en revisión`, que no le cambia nada. Una app que avisa de más termina
 silenciada, y entonces el aviso que importaba también se pierde.
 
-El **id** del aviso es el número que le dio el municipio. Como mostrar
+El **id** del aviso es el número que le dio el municipio o, mientras
+no lo asignó, uno derivado del id del reporte. Como mostrar
 otro con el mismo id reemplaza al anterior, la bandeja nunca se llena
 con el historial completo de un mismo reporte. El **payload** es
 `reporte:<id>`, y es lo que permite abrir la pantalla correcta cuando el
@@ -634,22 +682,28 @@ puede ser una vez por día. Por eso la app no puede depender de eso para
 mostrar datos frescos, y por eso existe lo de la sección siguiente.
 
 **Esta parte también es real**, con `workmanager`: la tarea corre con la
-app cerrada. Pero hoy hace poco: `ReporteService` sigue simulado y los
-reportes nunca quedan pendientes, así que no hay nada que subir. Lo único
-que hace la tarea es dejar la hora en que corrió, y Ajustes la muestra
-como "Última tarea en segundo plano". Sirve para comprobar que el
-sistema la despierta; cuando exista el backend, ahí se cuelga el envío.
+app cerrada y sube los reportes pendientes. Lee de la base local los que
+están en `pendiente`, los manda a Firestore y anota en la base que
+quedaron `recibido`, para que la app lo vea al abrir
+(`subirPendientes`, en `data/repositories/`). Además deja la hora en que
+corrió, y Ajustes la muestra como "Última tarea en segundo plano".
+Si algún reporte no sube, la tarea devuelve `false` y el reintento lo
+hace el sistema: adentro no hay esperas ni reintentos propios, a
+diferencia de la app, donde no hay nadie que reintente por nosotros.
 `TareasSimuladas` queda para las pruebas.
 
-Dos cosas a tener en cuenta. El `callbackDispatcher` tiene que ser de
-**nivel superior** y estar anotado con `@pragma('vm:entry-point')`: el
+Dos cosas a tener en cuenta. El `callbackDispatcher` (en
+`lib/tarea_de_fondo.dart`) tiene que ser de **nivel superior** y estar anotado con `@pragma('vm:entry-point')`: el
 sistema lo busca por nombre al arrancar la app sin pantalla, y sin la
 anotación el compilador puede borrarlo en release, que es el error que
 anda en debug y falla en release. Y la tarea corre en **otro isolate**,
 así que no ve nada de la memoria de la app y lee todo del almacenamiento
-—por eso usamos `SharedPreferencesAsync`, que no tiene caché—. El día que
-suba reportes tiene que ser además **idempotente**: si el sistema la
-reintenta, subir dos veces el mismo reporte no puede crear dos reportes.
+—por eso usamos `SharedPreferencesAsync`, que no tiene caché—. Por lo
+mismo arma de cero Firebase, la base y el servicio, y por eso
+`tarea_de_fondo.dart` es el segundo punto de armado, junto con
+`main.dart`. Y es **idempotente**: el documento se llama como el reporte,
+así que subirlo dos veces no crea dos, y lo que ya subió queda anotado y
+no se vuelve a subir si el sistema reintenta.
 
 ### 3.15 Eventos del sistema
 
@@ -931,7 +985,10 @@ test/ubicacion_test.dart                los finales del GPS
 test/foto_test.dart                     achicar y comprimir la foto
 test/foto_persistida_test.dart          la foto en la base (BLOB) y en el reporte
 test/privacidad_test.dart               cámara y ubicación apagadas hasta que el vecino decide
-test/tareas_test.dart                   la marca de la tarea en segundo plano
+test/tareas_test.dart                   la marca y el resultado de la tarea en segundo plano
+test/subida_de_pendientes_test.dart     la tarea sube los pendientes de la base, sin repetir
+test/envio_test.dart                    sin red el reporte queda pendiente y se reintenta al volver
+test/reporte_service_firestore_test.dart  lo que se escribe y lo que se lee de Firestore
 test/geocodificacion_test.dart          Nominatim y la calle en el formulario
 test/reportes_screen_test.dart          la lista, ya con pantalla
 test/detalle_screen_test.dart           el detalle sigue al ViewModel
@@ -940,7 +997,7 @@ test/ajustes_screen_test.dart           la marca de la tarea en Ajustes
 test/aviso_abre_detalle_test.dart       tocar un aviso abre el detalle
 ```
 
-**237 pruebas en 27 archivos**, todas en verde.
+**284 pruebas en 30 archivos**, todas en verde.
 
 Casi todas corren **sin red, sin emulador, sin esperas reales y sin
 levantar pantalla**, y eso no es casualidad: cada pieza recibe sus
@@ -987,32 +1044,25 @@ reportes caen en la coordenada donde se los cargó. Después entraron
 coordenada), **los avisos** y **la tarea en segundo plano**, estos dos
 con sus plugins de verdad.
 
+Lo que tachó la 6.0: **el backend**, que era el punto 1 de la lista
+anterior, y con él **la tarea de fondo que no subía nada**, que dependía
+de él. Los reportes viven en Firestore y la tarea sube los pendientes.
+
 Lo que queda, ordenado por lo que más pesa:
 
-1. **Backend.** Es lo único verdaderamente bloqueante. `ReporteService`
-   es una simulación: los números de reporte los inventa un contador
-   local y los cambios de estado los emite una función `async*` con una
-   demora: por eso, en modo avión, el reporte sigue cambiando de estado
-   (ver la sección 8). Sin un servidor del municipio no hay reportes de
-   verdad, no hay moderación y no hay estados reales. Hace falta HTTP contra una
-   API y alguien del lado del municipio que la atienda.
-2. **La zona del reporte.** Los reportes nuevos nacen con
+1. **La zona del reporte.** Los reportes nuevos nacen con
    `zonaSinDeterminar` y por eso las métricas por zona que pidió la
    clienta todavía no se calculan sobre lo que carga el vecino. Ahora
    que hay coordenada, se resuelve de dos formas: con los polígonos de
    las zonas del municipio, o con la geocodificación inversa, que ya
    está para la calle pero todavía no se usa para la zona.
-3. **La tarea de fondo no sube nada.** Corre con la app cerrada, pero
-   hoy solo deja la hora en que corrió: sin backend no hay reportes
-   pendientes que subir. Cuando exista el punto 1, ahí se cuelga el
-   envío. Ver 3.14.
-4. **El límite de reportes por dispositivo**, que la clienta aprobó.
-   Depende del backend, porque un límite que vive solo en el teléfono se
-   saltea reinstalando la app. La otra regla que aprobó, la detección de
+2. **El límite de reportes por dispositivo**, que la clienta aprobó.
+   Tiene que vivir en el servidor, porque un límite que vive solo en el
+   teléfono se saltea reinstalando la app. La otra regla que aprobó, la detección de
    duplicados, **ya está**: `DetectorDeParecidos` avisa si el vecino
    repite un reporte suyo o si otro vecino ya cargó algo parecido a 120
    metros, y usa la distancia real entre coordenadas.
-5. **El manual de marca** de la Secretaría de Comunicación, que nunca
+3. **El manual de marca** de la Secretaría de Comunicación, que nunca
    llegó. Mientras tanto la identidad es nuestra: logo, isotipo e ícono
    de la app, en la paleta que ya usábamos. Si algún día llega el
    manual, se reemplazan los archivos de `assets/images/` y las cinco
@@ -1228,7 +1278,12 @@ ViewModel perfecto no prueba que alguien lo esté mostrando.
   no los afecta. Es una limitación del servicio simulado, no de la
   arquitectura: cuando haya backend, el mismo Stream va a venir de la
   red y el modo avión lo va a cortar. Es el hallazgo que más dice sobre
-  lo que todavía no es de verdad (ver el punto 1 de la sección 6).
+  lo que todavía no era de verdad.
+
+  **Cerrado en la 6.0.** El seguimiento ahora viene de Firestore, y el
+  envío se decide antes de escribir: sin red falla y el reporte queda
+  realmente `pendiente`. Se reintenta al volver la red, con la app
+  abierta, o lo sube la tarea de fondo, con la app cerrada.
 
 **Cómo se encontró cada uno.** Los de la primera lista, y los
 nuevos salvo uno, aparecieron **usando la app en el teléfono**. La

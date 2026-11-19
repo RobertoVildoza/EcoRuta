@@ -4,7 +4,7 @@
 /// Al subir la versión hay que tocar DOS lugares: esta constante y el
 /// `version:` de pubspec.yaml. Leer el pubspec desde Dart pediría otra
 /// dependencia, y no vale la pena por una línea.
-const String versionDeLaApp = '5.0';
+const String versionDeLaApp = '6.0';
 
 /// Cómo se identifica EcoRuta ante Nominatim.
 ///

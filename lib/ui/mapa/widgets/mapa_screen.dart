@@ -282,7 +282,7 @@ class _Antiguedad extends StatelessWidget {
         Icon(Icons.circle, size: 8, color: viewModel.enVivo ? verde : gris),
         const SizedBox(width: 6),
         Text(
-          '${viewModel.antiguedad} · datos de demostración',
+          '${viewModel.antiguedad} · datos de Firestore',
           style: const TextStyle(fontSize: 12, color: gris),
         ),
       ],

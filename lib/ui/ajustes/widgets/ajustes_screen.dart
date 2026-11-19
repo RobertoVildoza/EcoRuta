@@ -230,7 +230,8 @@ class _AjustesScreenState extends State<AjustesScreen> {
                 const Padding(
                   padding: EdgeInsets.all(16),
                   child: Text(
-                    'EcoRuta · versión $versionDeLaApp\nDatos de demostración',
+                    'EcoRuta · versión $versionDeLaApp\n'
+                    'Reportes reales, en un proyecto de Firebase de prueba',
                     style: TextStyle(fontSize: 12, color: gris),
                   ),
                 ),

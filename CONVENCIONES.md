@@ -26,9 +26,13 @@ Nadie mira hacia atrás. En concreto:
 - **Los repositorios no se conocen entre sí.**
 - **Todo el SQL vive en `lib/data/db/`.** Ningún otro archivo escribe una
   consulta.
-- **`main.dart` es el único archivo que sabe cómo está cableada la app.**
-  Toda la inyección es por constructor y ocurre ahí. No hay singletons ni
-  instancias globales: una sola instancia sí, acceso global no.
+- **Dos archivos saben cómo está cableada la app: `main.dart` y
+  `tarea_de_fondo.dart`.** El segundo existe porque la tarea en segundo
+  plano corre en otro isolate, que arranca de cero y no comparte nada con
+  la app: alguien tiene que armarle sus propias piezas. Fuera de esos
+  dos, nadie arma nada. Toda la inyección es por constructor y ocurre
+  ahí. No hay singletons ni instancias globales: una sola instancia sí,
+  acceso global no.
 
 ---
 

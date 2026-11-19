@@ -39,7 +39,7 @@ tests. De ahí salió la regla.
 
 ## El recuento de pruebas
 
-Al día de hoy son **201**. Si el número bajó sin que se hayan borrado
+Al día de hoy son **284**. Si el número bajó sin que se hayan borrado
 pruebas a propósito, algo se rompió: una prueba que no corre no es una
 prueba que pasa.
 
@@ -51,9 +51,9 @@ exacta que se agregó. Un salto distinto significa que algo más cambió.
 - `git status` tiene que estar limpio, o con exactamente los cambios que
   se van a commitear.
 - Si el cambio toca interfaz o comportamiento visible, **probarlo en el
-  teléfono**. Las 149 pruebas son todas unitarias: no hay ninguna de
-  widget, así que nada de lo que pasa en el árbol de widgets está
-  cubierto. Los seis errores documentados en el README §8 se
+  teléfono**. Las 284 pruebas son casi todas unitarias: las de widget
+  (`testWidgets`) son pocas y cubren solo lo que ahí se probó, así que
+  casi nada de lo que pasa en el árbol de widgets está cubierto. Los seis errores documentados en el README §8 se
   encontraron corriendo la app, no corriendo las pruebas.
 
 ## Qué no hacer
