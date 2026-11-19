@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:ecoruta/domain/models/reporte.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -63,6 +65,33 @@ void main() {
       expect(reporte.diasHastaResolver, 10);
       expect(reporte.descripcion, '');
       expect(reporte.dadoDeBaja, isFalse);
+    });
+
+    test('aJson es la inversa de desdeJson', () {
+      final original = reporteDePrueba(
+        estado: EstadoReporte.resuelto,
+        fechaResolucion: DateTime(2026, 10, 11, 9, 30),
+        latitud: -32.89,
+        longitud: -68.84,
+        motivoBaja: 'Duplicado',
+      );
+
+      final vuelta = Reporte.desdeJson(original.aJson());
+
+      expect(vuelta.id, original.id);
+      expect(vuelta.estado, original.estado);
+      expect(vuelta.fechaAlta, original.fechaAlta);
+      expect(vuelta.fechaResolucion, original.fechaResolucion);
+      expect(vuelta.latitud, original.latitud);
+      expect(vuelta.longitud, original.longitud);
+      expect(vuelta.motivoBaja, original.motivoBaja);
+      expect(vuelta.zona, original.zona);
+    });
+
+    test('aJson no incluye la foto', () {
+      final reporte = reporteDePrueba(foto: Uint8List.fromList([1, 2, 3]));
+
+      expect(reporte.aJson().containsKey('foto'), isFalse);
     });
 
     test('desdeJson acepta que no haya fecha de resolución', () {

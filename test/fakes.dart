@@ -192,13 +192,46 @@ class RepositorioFalso implements ReporteRepository {
     );
   }
 
+  /// Los ids cuyo seguimiento se abrió, en orden y con repetidos: así se
+  /// puede verificar que un reporte no se sigue dos veces.
+  final List<String> seguimientos = [];
+
+  /// Los ids cuyo seguimiento se canceló desde afuera.
+  final List<String> cancelados = [];
+
+  /// Si el seguimiento queda abierto después de emitir, como el de
+  /// Firestore. Por defecto termina solo, y entonces no se puede ver si
+  /// alguien lo canceló.
+  bool seguimientoSinFin = false;
+
   @override
-  Stream<EstadoReporte> seguirEstado(String id) async* {
+  Stream<EstadoReporte> seguirEstado(String id) {
+    seguimientos.add(id);
+    if (seguimientoSinFin) {
+      final controlador = StreamController<EstadoReporte>(
+        onCancel: () => cancelados.add(id),
+      );
+      Future<void>.microtask(() {
+        for (final EstadoReporte estado in estadosASeguir) {
+          _guardar(id, estado);
+          controlador.add(estado);
+        }
+      });
+      return controlador.stream;
+    }
+    return _emitir(id);
+  }
+
+  Stream<EstadoReporte> _emitir(String id) async* {
     for (final EstadoReporte estado in estadosASeguir) {
-      final int i = _reportes.indexWhere((reporte) => reporte.id == id);
-      if (i != -1) _reportes[i] = _reportes[i].copiarCon(estado: estado);
+      _guardar(id, estado);
       yield estado;
     }
+  }
+
+  void _guardar(String id, EstadoReporte estado) {
+    final int i = _reportes.indexWhere((reporte) => reporte.id == id);
+    if (i != -1) _reportes[i] = _reportes[i].copiarCon(estado: estado);
   }
 
   @override
@@ -212,9 +245,6 @@ class RepositorioFalso implements ReporteRepository {
 class ServicioFalso implements ReporteService {
   ServicioFalso({this.estadosASeguir = const []});
 
-  @override
-  final double probabilidadDeFallo = 0;
-
   /// Lo que emite `seguirReporte`, con los nombres tal como vendrían del
   /// servidor.
   final List<String> estadosASeguir;
@@ -222,16 +252,27 @@ class ServicioFalso implements ReporteService {
   int pedidosDeReportes = 0;
   int pedidosDePuntos = 0;
 
+  /// El estado de 'r1' en el listado. Cambiarlo es como si el municipio
+  /// lo moviera.
+  String estadoDelListado = 'recibido';
+
+  /// Si se completa tarde, `seguirReporte` no emite hasta entonces: deja
+  /// que pase algo (un `refrescar`) entre suscribirse y recibir el dato.
+  Future<void>? antesDeEmitir;
+
+  /// Lo último que le mandaron a `enviarReporte`.
+  Map<String, dynamic>? ultimoEnviado;
+
   @override
   Future<List<Map<String, dynamic>>> obtenerReportes() async {
     pedidosDeReportes++;
-    return const [
+    return [
       {
         'id': 'r1',
         'titulo': 'Pozo',
         'direccion': 'Mitre 100',
         'categoria': 'Pozo o bache',
-        'estado': 'recibido',
+        'estado': estadoDelListado,
         'numero': '1000',
         'fecha_alta': '2026-10-01T10:00:00',
         'zona': 'Microcentro',
@@ -254,10 +295,14 @@ class ServicioFalso implements ReporteService {
   }
 
   @override
-  Future<String> enviarReporte(Map<String, dynamic> reporte) async => '7777';
+  Future<String> enviarReporte(Map<String, dynamic> reporte) async {
+    ultimoEnviado = reporte;
+    return '7777';
+  }
 
   @override
   Stream<String> seguirReporte(String id) async* {
+    await antesDeEmitir;
     for (final String estado in estadosASeguir) {
       yield estado;
     }

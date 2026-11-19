@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "627680168161",
+    "project_id": "ecoruta-7d575",
+    "storage_bucket": "ecoruta-7d575.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:627680168161:android:974cf6d89b442cd22ecfa0",
+        "android_client_info": {
+          "package_name": "ar.gob.mendoza.ecoruta"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCiISXrvL-05hrE_EV5NhKn-2VsWBYWg68"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

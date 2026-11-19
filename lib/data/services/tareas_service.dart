@@ -122,10 +122,12 @@ void callbackDispatcher() {
 
 /// Implementación real, con `workmanager`. Solo Android.
 ///
-/// Por ahora la tarea solo deja una marca con la hora en que corrió:
-/// `ReporteService` es simulado y los reportes nunca quedan pendientes,
-/// así que todavía no hay nada que subir. El nombre del método es el del
-/// contrato, que sí es el definitivo.
+/// Por ahora la tarea solo deja una marca con la hora en que corrió. Los
+/// reportes pendientes ya existen (el vecino reporta sin señal) y el
+/// servicio real ya los puede subir, pero la tarea corre en otro isolate,
+/// donde `main.dart` no armó nada: subirlos desde acá pide inicializar
+/// Firebase y armar el repositorio en ese isolate. El nombre del método es
+/// el del contrato, que sí es el definitivo.
 class TareasConWorkmanager implements ServicioDeTareas {
   TareasConWorkmanager._();
 

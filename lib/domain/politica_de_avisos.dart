@@ -34,15 +34,39 @@ class PoliticaDeAvisos {
           'resuelve.',
   };
 
-  /// El id del aviso: el número que le dio el municipio.
+  /// El id del aviso, que tiene que ser ESTABLE por reporte: así el
+  /// segundo aviso de un mismo reporte reemplaza al primero y la bandeja
+  /// no se llena con el historial completo de un solo caso.
   ///
-  /// Es el mismo para todos los avisos de un mismo reporte, así el
-  /// segundo reemplaza al primero y la bandeja no se llena con el
-  /// historial completo de un solo caso.
+  /// Si el municipio ya asignó número, es ese. Si no, se deriva del id
+  /// del reporte: hasta que el municipio lo asigne el número es
+  /// [sinNumero], y sin id el aviso no se podría mostrar.
+  int idDeAviso(Reporte reporte) {
+    return int.tryParse(reporte.numero) ?? _idDerivadoDe(reporte.id);
+  }
+
+  /// Un entero determinista a partir de un texto.
   ///
-  /// Devuelve `null` mientras el municipio no haya asignado número: sin
-  /// número no hay nada que avisar todavía.
-  int? idDeAviso(Reporte reporte) => int.tryParse(reporte.numero);
+  /// NO es `hashCode`: Dart no garantiza que dé lo mismo entre
+  /// ejecuciones, y un id que cambia entre sesiones haría que el aviso
+  /// nuevo no reemplace al viejo. Es un hash polinómico de 30 bits: los
+  /// productos nunca pasan de 2^35, así que da lo mismo en el teléfono y
+  /// en la web (donde los enteros son doubles), y el resultado entra de
+  /// sobra en los 32 bits con signo que acepta Android.
+  ///
+  /// Se le prende el bit 30 para quedar por encima de cualquier número
+  /// de reporte del municipio (son de pocos dígitos) y no pisar un aviso
+  /// ajeno.
+  static int _idDerivadoDe(String id) {
+    int hash = 0;
+    for (final int unidad in id.codeUnits) {
+      hash = (hash * 31 + unidad) & _mascara;
+    }
+    return hash | _bitAlto;
+  }
+
+  static const int _mascara = 0x3FFFFFFF;
+  static const int _bitAlto = 0x40000000;
 
   /// Lo que viaja con el aviso y vuelve cuando el vecino lo toca.
   String payloadPara(Reporte reporte) => '$_prefijoDePayload${reporte.id}';

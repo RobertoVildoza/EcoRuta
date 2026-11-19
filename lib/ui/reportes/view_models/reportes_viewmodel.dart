@@ -72,11 +72,13 @@ class ReportesViewModel extends ChangeNotifier {
   /// Los temporizadores de la cola sin conexión, para poder cancelarlos.
   final List<Timer> _timers = [];
 
-  /// Las suscripciones al seguimiento de cada reporte.
+  /// Las suscripciones al seguimiento, por id de reporte.
   ///
-  /// Toda suscripción que se abre se cancela: si no, el Stream sigue
-  /// emitiendo y avisando a un ViewModel que ya no existe.
-  final List<StreamSubscription<EstadoReporte>> _suscripciones = [];
+  /// Un mapa y no una lista: así un reporte no se sigue dos veces. Toda
+  /// suscripción que se abre se cancela (al resolverse el reporte, al
+  /// borrar todo o en `dispose`): si no, el Stream sigue emitiendo y
+  /// avisando a un ViewModel que ya no existe.
+  final Map<String, StreamSubscription<EstadoReporte>> _seguidos = {};
 
   // Si la pantalla se cierra mientras esperamos, el ViewModel se
   // descarta. Avisar después de eso es un error.
@@ -89,9 +91,7 @@ class ReportesViewModel extends ChangeNotifier {
     for (final Timer timer in _timers) {
       timer.cancel(); // si no, el Timer toca un modelo que ya no existe
     }
-    for (final StreamSubscription<EstadoReporte> s in _suscripciones) {
-      s.cancel();
-    }
+    _dejarDeSeguirATodos();
     super.dispose();
   }
 
@@ -187,6 +187,7 @@ class ReportesViewModel extends ChangeNotifier {
     try {
       _reportes = await _repositorio.obtenerReportes();
       _estado = EstadoCarga.exito;
+      _seguirALosAbiertos();
     } catch (_) {
       _estado = EstadoCarga.error;
     } finally {
@@ -230,21 +231,51 @@ class ReportesViewModel extends ChangeNotifier {
     _seguir(id);
   }
 
+  /// Sigue a todos los reportes que todavía pueden cambiar.
+  ///
+  /// Sin esto, solo se seguía a los creados en esta sesión: un reporte que
+  /// viene de la base cambiaba en el servidor y nadie lo escuchaba, así
+  /// que el estado se veía al actualizar pero el aviso nunca salía.
+  ///
+  /// Los pendientes se saltean: todavía no existen en el servidor, y se
+  /// siguen cuando se envían.
+  void _seguirALosAbiertos() {
+    if (_descartado) return;
+    for (final Reporte reporte in _reportes) {
+      if (reporte.estaResuelto || reporte.estado == EstadoReporte.pendiente) {
+        continue;
+      }
+      _seguir(reporte.id);
+    }
+  }
+
+  void _dejarDeSeguirATodos() {
+    for (final StreamSubscription<EstadoReporte> s in _seguidos.values) {
+      s.cancel();
+    }
+    _seguidos.clear();
+  }
+
   /// Se queda escuchando los cambios de estado del reporte [id].
   ///
   /// Acá está la diferencia con `cargar()`: eso es un Future, una
   /// respuesta y se terminó. Esto es un Stream, y la pantalla se va
   /// actualizando sola cada vez que el municipio mueve el reporte.
   void _seguir(String id) {
-    final StreamSubscription<EstadoReporte> suscripcion = _repositorio
+    // Un reporte se sigue una sola vez: `cargar` corre cada vez que se
+    // actualiza la lista y `_enviarPendiente` también llega acá.
+    if (_descartado || _seguidos.containsKey(id)) return;
+
+    _seguidos[id] = _repositorio
         .seguirEstado(id)
         .listen(
           (estado) => _alCambiarEstado(id, estado),
           // Sin onError, un error del Stream queda sin atrapar y en modo
           // depuración puede cortar la app.
           onError: (Object _) {},
+          // Si el Stream termina solo, ya no hay nada que cancelar.
+          onDone: () => _seguidos.remove(id),
         );
-    _suscripciones.add(suscripcion);
   }
 
   void _alCambiarEstado(String id, EstadoReporte estado) {
@@ -259,6 +290,11 @@ class ReportesViewModel extends ChangeNotifier {
 
     _bus?.publicar(ReporteCambioDeEstado(actualizado));
 
+    // Un reporte resuelto no cambia más: se deja de escuchar.
+    if (estado == EstadoReporte.resuelto) {
+      unawaited(_seguidos.remove(id)?.cancel());
+    }
+
     // unawaited: el callback de listen no puede esperar y el aviso no debe
     // frenar la pantalla.
     unawaited(_avisarSiCorresponde(actualizado));
@@ -272,17 +308,28 @@ class ReportesViewModel extends ChangeNotifier {
   Future<void> _avisarSiCorresponde(Reporte reporte) async {
     final ServicioDeNotificaciones? servicio = _notificaciones;
     final Preferencias? preferencias = _preferencias;
-    if (servicio == null || preferencias == null) return;
+    // Cada `return` dice por qué: un aviso que no sale sin dejar rastro es
+    // lo que hizo falta rastrear a mano.
+    if (servicio == null || preferencias == null) {
+      debugPrint('[avisos] ${reporte.id}: sin servicio de avisos inyectado');
+      return;
+    }
 
-    if (!_politicaDeAvisos.debeAvisar(reporte.estado)) return;
-    if (!await preferencias.avisosActivados()) return;
+    if (!_politicaDeAvisos.debeAvisar(reporte.estado)) {
+      debugPrint(
+        '[avisos] ${reporte.id}: "${reporte.estado.name}" no merece '
+        'interrumpir',
+      );
+      return;
+    }
+    if (!await preferencias.avisosActivados()) {
+      debugPrint('[avisos] ${reporte.id}: el vecino apagó los avisos');
+      return;
+    }
 
-    // Sin número del municipio no hay nada que avisar todavía.
-    final int? idDeAviso = _politicaDeAvisos.idDeAviso(reporte);
-    if (idDeAviso == null) return;
-
+    debugPrint('[avisos] ${reporte.id}: aviso de ${reporte.estado.name}');
     await servicio.mostrar(
-      id: idDeAviso,
+      id: _politicaDeAvisos.idDeAviso(reporte),
       titulo: _politicaDeAvisos.tituloPara(reporte),
       cuerpo: _politicaDeAvisos.cuerpoPara(reporte),
       payload: _politicaDeAvisos.payloadPara(reporte),
@@ -295,6 +342,8 @@ class ReportesViewModel extends ChangeNotifier {
   }
 
   Future<void> borrarTodo() async {
+    // Los reportes ya no existen: nadie tiene que seguir escuchándolos.
+    _dejarDeSeguirATodos();
     await _repositorio.borrarTodos();
     _reportes = await _repositorio.obtenerReportes();
     _idDestacado = '';

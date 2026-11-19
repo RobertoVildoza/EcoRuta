@@ -144,6 +144,29 @@ class Reporte {
     );
   }
 
+  /// El reporte con la forma del JSON de `desdeJson`: las mismas claves,
+  /// las fechas como texto y el estado con el nombre del enum.
+  ///
+  /// Es la inversa de `desdeJson`, y tienen que cambiar juntas. La foto no
+  /// va: el JSON nunca la trae (ver [foto]).
+  Map<String, dynamic> aJson() {
+    return {
+      'id': id,
+      'titulo': titulo,
+      'direccion': direccion,
+      'categoria': categoria,
+      'estado': estado.name,
+      'numero': numero,
+      'fecha_alta': fechaAlta.toIso8601String(),
+      'fecha_resolucion': fechaResolucion?.toIso8601String(),
+      'zona': zona,
+      'latitud': latitud,
+      'longitud': longitud,
+      'descripcion': descripcion,
+      'motivo_baja': motivoBaja,
+    };
+  }
+
   /// Desde una fila de SQLite: fechas como INTEGER (ms), estado como TEXT.
   factory Reporte.desdeFila(Map<String, Object?> fila) {
     final int? resolucion = fila['fecha_resolucion'] as int?;

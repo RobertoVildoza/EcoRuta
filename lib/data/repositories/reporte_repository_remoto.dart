@@ -1,5 +1,5 @@
 import 'dart:async'; // por el .wait de los records
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 
 import '../../domain/models/punto.dart';
 import '../../domain/models/reporte.dart';
@@ -200,7 +200,7 @@ class ReporteRepositoryRemoto implements ReporteRepository {
     if (i == -1) return; // lo borraron mientras esperaba señal
 
     final String numero = await _service
-        .enviarReporte({'id': id})
+        .enviarReporte(reportes[i].aJson())
         .timeout(limiteDeEspera);
 
     final Reporte actualizado = reportes[i].copiarCon(
@@ -213,13 +213,40 @@ class ReporteRepositoryRemoto implements ReporteRepository {
 
   @override
   Stream<EstadoReporte> seguirEstado(String id) async* {
+    // Lo que ESTE seguimiento ya sabe. Arranca en lo que hay guardado al
+    // suscribirse y avanza con cada dato que llega.
+    //
+    // No se compara contra la caché del repositorio, porque `refrescar`
+    // la pisa con el estado nuevo sin avisarle a nadie: el dato que llega
+    // después sería igual a la caché y el cambio —el aviso— se perdería.
+    EstadoReporte? sabido = await _estadoActual(id);
+
     // await for recorre el Stream esperando cada dato; yield emite el
     // estado ya guardado.
     await for (final String nombre in _service.seguirReporte(id)) {
       final EstadoReporte estado = EstadoReporte.values.byName(nombre);
+
+      // Un estado igual al que ya sabíamos no es un cambio: no se guarda
+      // ni se propaga. Un servicio real emite el estado actual apenas uno
+      // se suscribe; si el municipio lo movió con la app cerrada, ese
+      // primer dato SÍ es distinto y llega. Mismo criterio que el
+      // `distinct` de la conectividad.
+      if (estado == sabido) {
+        debugPrint('[seguimiento] $id sigue en ${estado.name}: no es cambio');
+        continue;
+      }
+      sabido = estado;
+
       await _guardarEstado(id, estado);
       yield estado;
     }
+  }
+
+  /// El estado que tenemos guardado de [id], o `null` si ya no está.
+  Future<EstadoReporte?> _estadoActual(String id) async {
+    final List<Reporte> reportes = await _listaEditable();
+    final int i = reportes.indexWhere((reporte) => reporte.id == id);
+    return i == -1 ? null : reportes[i].estado;
   }
 
   /// Deja el estado nuevo en la caché y en la base.
@@ -232,8 +259,13 @@ class ReporteRepositoryRemoto implements ReporteRepository {
       estado: estado,
       // La fecha de resolución se guarda una sola vez, cuando el reporte
       // pasa a resuelto: es la que alimenta el tiempo promedio de
-      // resolución que pidió la clienta.
-      fechaResolucion: estado == EstadoReporte.resuelto ? _reloj.ahora() : null,
+      // resolución que pidió la clienta. Si ya la tiene (la trajo el
+      // municipio), no se pisa: `copiarCon` con null conserva la que hay.
+      fechaResolucion:
+          estado == EstadoReporte.resuelto &&
+              reportes[i].fechaResolucion == null
+          ? _reloj.ahora()
+          : null,
     );
     reportes[i] = actualizado;
     await _reporteDao?.actualizarEstado(actualizado);

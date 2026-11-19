@@ -65,6 +65,16 @@ dependencies:
   # dart:io porque ese no existe en la web y rompe la compilación.
   http: ^1.6.0
 
+  # Conecta la app con el proyecto de Firebase. Lo usa solo main.dart, que
+  # inicializa Firebase con lib/firebase_options.dart (generado por
+  # flutterfire configure: no se edita a mano, se vuelve a generar).
+  firebase_core: ^5.2.0
+
+  # Base de datos en la nube donde van a vivir los reportes. Todavía no la
+  # usa nadie: la inicialización viene primero y los datos después. Cuando
+  # se use, será un solo archivo de data/services/, como las demás.
+  cloud_firestore: ^7.2.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

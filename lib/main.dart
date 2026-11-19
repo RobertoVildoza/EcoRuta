@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
@@ -13,9 +14,11 @@ import 'data/services/conectividad_service.dart';
 import 'data/services/geocodificacion_service.dart';
 import 'data/services/notificaciones_service.dart';
 import 'data/services/reporte_service.dart';
+import 'data/services/reporte_service_firestore.dart';
 import 'data/services/tareas_service.dart';
 import 'data/services/ubicacion_service.dart';
 import 'domain/eventos.dart';
+import 'firebase_options.dart';
 import 'plataforma/capacidades.dart';
 import 'ui/bienvenida/widgets/bienvenida_screen.dart';
 import 'ui/core/tema.dart';
@@ -37,6 +40,12 @@ Future<void> main() async {
   // el binding. Si leemos preferencias o abrimos la base antes de
   // runApp, hay que inicializarlo a mano.
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Firebase tiene que estar listo antes de usar cualquiera de sus
+  // servicios, y también habla con la plataforma por un canal: va después
+  // del binding. Las opciones son las de la plataforma donde corre la app
+  // (Android o web, las dos que generó flutterfire configure).
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   const Capacidades capacidades = Capacidades();
 
@@ -62,9 +71,10 @@ Future<void> main() async {
     puntoDao = PuntoDao(base);
   }
 
-  // PROBÁ: subí probabilidadDeFallo a 1.0 para ver el estado de error
-  // en las dos pestañas, sin tocar ningún otro archivo.
-  final ReporteService service = ReporteService(probabilidadDeFallo: 0.0);
+  // Los reportes viven en Firestore. El simulado (`ReporteServiceSimulado`,
+  // con su `probabilidadDeFallo` para ver el estado de error) queda para
+  // probar sin red: cambiar esta línea alcanza.
+  final ReporteService service = ReporteServiceFirestore();
 
   final ReporteRepository repositorio = ReporteRepositoryRemoto(
     service,

@@ -32,8 +32,31 @@ void main() {
       expect(politica.idDeAviso(reporteDePrueba(numero: '1042')), 1042);
     });
 
-    test('sin número todavía no hay nada que avisar', () {
-      expect(politica.idDeAviso(reporteDePrueba(numero: sinNumero)), isNull);
+    test('sin número del municipio, el id sale del id del reporte', () {
+      // Valor fijo a propósito: si el cálculo cambia, el aviso nuevo
+      // dejaría de reemplazar al que ya está en la bandeja.
+      expect(
+        politica.idDeAviso(reporteDePrueba(id: 'r1', numero: sinNumero)),
+        1073745407,
+      );
+    });
+
+    test('el id derivado es estable y distinto para cada reporte', () {
+      final uno = reporteDePrueba(id: 'r1', numero: sinNumero);
+      final otro = reporteDePrueba(id: 'r2', numero: sinNumero);
+
+      expect(politica.idDeAviso(uno), politica.idDeAviso(uno));
+      expect(politica.idDeAviso(uno), isNot(politica.idDeAviso(otro)));
+    });
+
+    test('el id derivado entra en 32 bits y no pisa números del '
+        'municipio', () {
+      final id = politica.idDeAviso(
+        reporteDePrueba(id: 'un-id-largo-' * 20, numero: sinNumero),
+      );
+
+      expect(id, lessThan(0x7FFFFFFF));
+      expect(id, greaterThan(99999999));
     });
 
     test('el payload lleva el id, para abrir la pantalla correcta', () {
@@ -122,6 +145,135 @@ void main() {
       expect(avisos.mostrados, isEmpty);
 
       vm.dispose();
+    });
+
+    test('un reporte sin número del municipio igual avisa', () async {
+      // Es lo que devuelve Firestore al enviar: el reporte queda sin
+      // número y el aviso tiene que salir igual, con un id derivado.
+      final avisos = NotificacionesFalsas();
+      await avisos.pedirPermiso();
+      final preferencias = preferenciasEnMemoria();
+      await preferencias.guardarAvisos(true);
+
+      final vm = ReportesViewModel(
+        repositorio: RepositorioFalso(
+          reportes: [reporteDePrueba(id: 'abc', numero: sinNumero)],
+          estadosASeguir: const [EstadoReporte.derivado],
+        ),
+        notificaciones: avisos,
+        preferencias: preferencias,
+        demoraDeEnvio: Duration.zero,
+      );
+      await vm.cargar();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(avisos.mostrados.length, 1);
+      expect(
+        avisos.mostrados.first.id,
+        const PoliticaDeAvisos().idDeAviso(
+          reporteDePrueba(id: 'abc', numero: sinNumero),
+        ),
+      );
+
+      vm.dispose();
+    });
+
+    test('un reporte cargado de la base recibe seguimiento y avisa', () async {
+      final avisos = NotificacionesFalsas();
+      await avisos.pedirPermiso();
+      final preferencias = preferenciasEnMemoria();
+      await preferencias.guardarAvisos(true);
+      final repositorio = RepositorioFalso(
+        reportes: [reporteDePrueba(id: 'viejo', numero: '1042')],
+        estadosASeguir: const [EstadoReporte.resuelto],
+      );
+
+      // Nadie llama a `agregar`: el reporte ya estaba en la base.
+      final vm = ReportesViewModel(
+        repositorio: repositorio,
+        notificaciones: avisos,
+        preferencias: preferencias,
+        demoraDeEnvio: Duration.zero,
+      );
+      await vm.cargar();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(repositorio.seguimientos, ['viejo']);
+      expect(avisos.mostrados.single.id, 1042);
+
+      vm.dispose();
+    });
+
+    test('cargar de nuevo no sigue dos veces al mismo reporte', () async {
+      final repositorio = RepositorioFalso(reportes: [reporteDePrueba(id: 'a')])
+        ..seguimientoSinFin = true;
+      final vm = ReportesViewModel(
+        repositorio: repositorio,
+        demoraDeEnvio: Duration.zero,
+      );
+
+      await vm.cargar();
+      await vm.cargar();
+
+      expect(repositorio.seguimientos, ['a']);
+
+      vm.dispose();
+    });
+
+    test('no sigue a los resueltos ni a los pendientes', () async {
+      final repositorio = RepositorioFalso(
+        reportes: [
+          reporteDePrueba(id: 'resuelto', estado: EstadoReporte.resuelto),
+          reporteDePrueba(id: 'pendiente', estado: EstadoReporte.pendiente),
+          reporteDePrueba(id: 'abierto'),
+        ],
+      );
+      final vm = ReportesViewModel(
+        repositorio: repositorio,
+        demoraDeEnvio: Duration.zero,
+      );
+
+      await vm.cargar();
+
+      expect(repositorio.seguimientos, ['abierto']);
+
+      vm.dispose();
+    });
+
+    test('al resolverse un reporte deja de seguirlo', () async {
+      final repositorio = RepositorioFalso(
+        reportes: [reporteDePrueba(id: 'a')],
+        estadosASeguir: const [EstadoReporte.resuelto],
+      )..seguimientoSinFin = true;
+      final vm = ReportesViewModel(
+        repositorio: repositorio,
+        demoraDeEnvio: Duration.zero,
+      );
+
+      await vm.cargar();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(repositorio.cancelados, ['a']);
+
+      vm.dispose();
+    });
+
+    test('dispose cancela todos los seguimientos abiertos', () async {
+      final repositorio = RepositorioFalso(
+        reportes: [
+          reporteDePrueba(id: 'a'),
+          reporteDePrueba(id: 'b'),
+        ],
+      )..seguimientoSinFin = true;
+      final vm = ReportesViewModel(
+        repositorio: repositorio,
+        demoraDeEnvio: Duration.zero,
+      );
+      await vm.cargar();
+
+      vm.dispose();
+
+      expect(repositorio.cancelados, unorderedEquals(['a', 'b']));
     });
 
     test('al cargar un reporte le encarga el envío al sistema', () async {

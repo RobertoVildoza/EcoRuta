@@ -1,13 +1,41 @@
 import 'dart:math';
 
 // SERVICIO (capa de datos, la más baja)
-// · Habla con el "exterior": acá simulamos la API del municipio.
+// · Habla con el "exterior": la API del municipio.
 // · Devuelve los datos CRUDOS, tal como vendrían en un JSON: claves con
 //   guion bajo y las fechas como texto.
 // · No guarda nada entre llamadas: no tiene estado.
+//
+// El repositorio depende de esta clase abstracta y no de quién la
+// implemente: [ReporteServiceSimulado] (datos de demostración, para las
+// pruebas) o `ReporteServiceFirestore` (el real).
 
-class ReporteService {
-  ReporteService({this.probabilidadDeFallo = 0.0});
+abstract class ReporteService {
+  Future<List<Map<String, dynamic>>> obtenerReportes();
+
+  Future<List<Map<String, dynamic>>> obtenerPuntos();
+
+  /// Manda un reporte al municipio y devuelve el número que le asignó.
+  ///
+  /// [reporte] es el reporte completo, con la forma de `Reporte.aJson`.
+  Future<String> enviarReporte(Map<String, dynamic> reporte);
+
+  /// Los cambios de estado que el municipio le va dando a un reporte,
+  /// con el nombre del enum.
+  ///
+  /// Acá está la diferencia entre un Future y un Stream: `enviarReporte`
+  /// pregunta una vez y recibe UNA respuesta; esto no pregunta nada y
+  /// recibe MUCHAS, a medida que el municipio mueve el reporte.
+  ///
+  /// Puede emitir primero el estado que el reporte ya tiene. Quien
+  /// escucha decide si eso es un cambio o no: comparar es cosa del
+  /// repositorio, que es quien sabe qué estado tiene guardado.
+  Stream<String> seguirReporte(String id);
+}
+
+/// La implementación de demostración: datos fijos y demoras simuladas.
+class ReporteServiceSimulado implements ReporteService {
+  ReporteServiceSimulado({this.probabilidadDeFallo = 0.0});
 
   /// 0 nunca falla, 1 falla siempre. Sirve para ver el estado de error
   /// sin tener que desconectar el teléfono.
@@ -18,19 +46,21 @@ class ReporteService {
 
   final Random _azar = Random();
 
+  @override
   Future<List<Map<String, dynamic>>> obtenerReportes() async {
     await Future<void>.delayed(demora);
     _fallarAVeces();
     return _reportes;
   }
 
+  @override
   Future<List<Map<String, dynamic>>> obtenerPuntos() async {
     await Future<void>.delayed(demora);
     _fallarAVeces();
     return _puntos;
   }
 
-  /// Manda un reporte al municipio y devuelve el número que le asignó.
+  @override
   Future<String> enviarReporte(Map<String, dynamic> reporte) async {
     await Future<void>.delayed(demora);
     _fallarAVeces();
@@ -38,18 +68,13 @@ class ReporteService {
     return '$_ultimoNumero';
   }
 
-  /// Los cambios de estado que el municipio le va dando a un reporte.
-  ///
-  /// Acá está la diferencia entre un Future y un Stream: `enviarReporte`
-  /// pregunta una vez y recibe UNA respuesta; esto no pregunta nada y
-  /// recibe MUCHAS, a medida que el municipio mueve el reporte.
-  ///
   /// Es una función `async*`: cada `yield` emite un dato y la función
   /// sigue. Cuando termina, el Stream emite el evento de fin. Y no
   /// arranca sola: recién se ejecuta cuando alguien la escucha.
   ///
   /// En una app real esto vendría del servidor. Acá lo simulamos, igual
   /// que la demora de la red.
+  @override
   Stream<String> seguirReporte(String id) async* {
     for (final String estado in estadosDelSeguimiento) {
       await Future<void>.delayed(demoraDelSeguimiento);
