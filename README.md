@@ -1382,13 +1382,16 @@ comportamiento sea el correcto, solo que no cambió. Las tres últimas
 aparecieron usando la app en el teléfono, y las tres tienen ahora una
 prueba que las fija.
 
-### De cinco a trece
+### De cinco a dieciocho
 
-La lista siguió creciendo: a las cinco de arriba se sumaron ocho, y son
-trece (los dos errores de la bienvenida son de la 2.0 y no entran en la
-cuenta). El número importa menos que lo que muestra, porque los
-hallazgos **se repiten en dos formas**, y contar esas dos formas sirve
-más que contar hallazgos.
+La lista siguió creciendo: a las cinco de arriba se sumaron trece, y son
+dieciocho (los dos errores de la bienvenida son de la 2.0 y no entran en
+la cuenta). De los trece, ocho son anteriores a la 6.0 y cinco
+aparecieron con el backend. Los textos y comentarios viejos que se
+corrigieron en la 6.0 no están numerados: son más livianos y sumarlos
+inflaría la lista. Se mencionan abajo como ejemplos. El número
+importa menos que lo que muestra, porque los hallazgos **se repiten en
+tres formas**, y contar esas formas sirve más que contar hallazgos.
 
 **Estado duplicado, cuatro veces.** Un mismo dato vivía en dos lugares y
 uno de los dos quedaba viejo:
@@ -1433,7 +1436,48 @@ Es el mismo error en dos momentos distintos, y es la razón por la que
 ahora hay pruebas de widget (`testWidgets`, ver la sección 5): un
 ViewModel perfecto no prueba que alguien lo esté mostrando.
 
-**Los otros cuatro, que no son de ninguna de las dos formas:**
+**"Decía una cosa y hacía otra", tres veces, más dos ejemplos.** Un texto o un comentario
+describía lo que el código hacía en otro momento, y nadie lo releyó
+cuando el código cambió. Un texto equivocado no rompe ninguna prueba:
+hay que releerlo.
+
+- **El interruptor de avisos** (ya contado arriba): la pantalla decía que
+  los avisos funcionaban y no llegaba ninguno.
+- **La fecha de resolución.** Un comentario de `_guardarEstado` decía que
+  se guardaba una sola vez, cuando el reporte pasa a resuelto. El código
+  la escribía con la hora del teléfono cada vez que llegaba un
+  "resuelto", aunque el reporte ya tuviera una, así que la fecha podía
+  cambiar sola. Ahora solo se escribe si el reporte todavía no tiene una.
+- **Un comentario sobre la tarea de fondo.** En `_enviarPendiente`, el
+  `catch` decía "la tarea de fondo lo reintenta cuando haya red". La
+  tarea solo dejaba una marca con la hora: no subía nada. El comentario
+  se corrigió para decir lo que pasaba, y la tarea pasó a subir los
+  pendientes recién en la 6.0 (ver 3.14).
+
+Dos ejemplos más livianos, que no cuento como hallazgos. El pie de
+Ajustes y la franja del mapa decían "datos de demostración" cuando los
+reportes ya eran reales y estaban en Firestore; ahora dicen "Reportes
+reales, en un proyecto de Firebase de prueba" y "datos de Firestore". Y
+el comentario de `agregar` decía "la cola simula que recuperó señal",
+que describía el temporizador de la 2.0, cuando el código ya preguntaba
+por la red antes de enviar; se reescribió. En la 6.0 también se
+corrigieron cosas del mismo tipo en el `pubspec.yaml`, la skill de
+entrega y `CONVENCIONES.md` (una cuenta de pruebas vieja, "todavía no la
+usa nadie", "el único archivo que arma la app"). Un texto equivocado no
+rompe ninguna prueba: lo salva releerlo.
+
+Ningún hallazgo está contado en dos formas. Hay dos cercanos que conviene
+no confundir: el permiso de avisos (estado duplicado) y el interruptor de
+avisos (decía una cosa y hacía otra) tocan el mismo tema, pero son dos
+errores distintos, con dos arreglos distintos. Y el modo avión podría
+leerse como "decía una cosa y hacía otra" (la franja decía "sin
+conexión" y el estado seguía cambiando); lo dejé entre los otros porque
+la causa era un servicio simulado, no un texto viejo.
+
+**Los otros diez, que no son de ninguna de las tres formas.** Tres están
+en la lista de la 4.0: las cuatro pruebas que pasaban por el motivo
+equivocado, los reportes del vecino que desaparecían al actualizar y la
+coordenada que no se veía. Los demás:
 
 - **La barra de navegación del sistema tapaba el botón de enviar** en
   tres pantallas. Se envolvió el `body` en `SafeArea`, no el `Scaffold`.
@@ -1455,14 +1499,52 @@ ViewModel perfecto no prueba que alguien lo esté mostrando.
   envío se decide antes de escribir: sin red falla y el reporte queda
   realmente `pendiente`. Se reintenta al volver la red, con la app
   abierta, o lo sube la tarea de fondo, con la app cerrada.
+- **Los avisos dejaron de llegar al pasar a Firestore.** Eran dos causas
+  distintas, y arreglar una no arreglaba la otra:
+  - `ReportesViewModel` solo seguía a los reportes creados en la sesión.
+    Uno que venía de la base cambiaba en el servidor y nadie lo
+    escuchaba: el estado se veía al actualizar, pero el aviso nunca
+    salía. Ahora `cargar` sigue a todos los que todavía pueden cambiar,
+    salvo los resueltos y los pendientes, que no existen en el servidor.
+  - `idDeAviso` devolvía `null` cuando el número era "—", que es lo que
+    tiene un reporte hasta que el municipio le asigna uno, y el aviso se
+    descartaba. Ahora, sin número, el id se deriva del id del reporte con
+    un hash propio: no sirve `hashCode`, porque Dart no garantiza que dé
+    lo mismo entre ejecuciones y el segundo aviso no reemplazaría al
+    primero.
+- **Cuatro `return` silenciosos.** En `_avisarSiCorresponde` había cuatro
+  salidas sin ningún registro: sin servicio de avisos, un estado que la
+  política no avisa, avisos apagados y el `null` de arriba. Cuando el
+  aviso no salía, no quedaba rastro de por qué y hubo que rastrearlo a
+  mano. Ahora cada salida deja un `debugPrint` con el id del reporte y el
+  motivo. El cuarto desapareció con la segunda causa de arriba.
+- **Las reglas de Firestore denegaban un reenvío legítimo.** La condición
+  del `update` leía `resource.data.estado`, un campo que el documento
+  recién creado no tiene: la app no lo escribe. En las reglas leer un
+  campo inexistente es un error, y el error deniega. Un reporte que se
+  reenvía sin que el municipio lo haya tocado, por ejemplo cuando la
+  tarea de fondo reintenta, habría dado `permission-denied`. Este no
+  salió de usar la app: salió de leer las reglas y preguntarse en qué
+  estado está el documento la segunda vez. La corrección es leer con
+  `get('estado', null)` de los dos lados, el documento guardado y el
+  resultante, porque con `merge` el resultante tampoco trae el campo.
+  Ver 3.20.
 
-**Cómo se encontró cada uno.** Los de la primera lista, y los
-nuevos salvo uno, aparecieron **usando la app en el teléfono**. La
-excepción es el `errorBuilder` que faltaba en la vista previa de la
-foto del formulario: `prepararFoto` devuelve los bytes sin tocar cuando
-no los puede decodificar, y sin `errorBuilder` unos bytes corruptos
-rompían la vista previa. Ese salió de **revisar el código**, no de
-usarla. Lo aclaramos porque las dos formas de buscar encuentran cosas
-distintas, y mezclarlas haría parecer que usar la app alcanza.
+**Cómo se encontró cada uno.** Los de la primera lista, y la mayoría de
+los nuevos, aparecieron **usando la app en el teléfono**. Cinco salieron
+de **leer el código**, no de usarla:
+
+- El `errorBuilder` que faltaba en la vista previa de la foto del
+  formulario: `prepararFoto` devuelve los bytes sin tocar cuando no los
+  puede decodificar, y sin `errorBuilder` unos bytes corruptos rompían la
+  vista previa.
+- El comentario falso sobre la tarea de fondo.
+- Las reglas de Firestore.
+- **La fecha de resolución y los `return` silenciosos**, que salieron
+  mientras se investigaba por qué habían dejado de llegar los avisos.
+  Investigar una sola falla destapó otras dos al lado.
+
+Lo aclaramos porque las dos formas de buscar encuentran cosas distintas,
+y mezclarlas haría parecer que usar la app alcanza.
 
 ---
