@@ -4,8 +4,10 @@ service cloud.firestore {
     match /reportes/{id} {
       allow read: if true;
       allow create: if true;
-      allow update: if request.resource.data.estado == resource.data.estado
-                 && request.resource.data.numero == resource.data.numero;
+      allow update: if request.resource.data.get('estado', null)
+                    == resource.data.get('estado', null)
+                 && request.resource.data.get('numero', null)
+                    == resource.data.get('numero', null);
       allow delete: if false;
     }
     match /puntos/{id} {

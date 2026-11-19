@@ -993,8 +993,10 @@ service cloud.firestore {
     match /reportes/{id} {
       allow read: if true;
       allow create: if true;
-      allow update: if request.resource.data.estado == resource.data.estado
-                 && request.resource.data.numero == resource.data.numero;
+      allow update: if request.resource.data.get('estado', null)
+                    == resource.data.get('estado', null)
+                 && request.resource.data.get('numero', null)
+                    == resource.data.get('numero', null);
       allow delete: if false;
     }
     match /puntos/{id} {
@@ -1012,7 +1014,17 @@ Bloque por bloque:
   la app no tiene login, así que no hay a quién exigirle nada. Y leer
   está abierto porque el mapa y la lista traen todos los reportes.
 - **`reportes`, actualizar.** Se permite solo si el `estado` y el
-  `numero` del documento que resulta son iguales a los que ya tenía. Eso
+  `numero` del documento que resulta son iguales a los que ya tenía. Se
+  leen con `get` y `null` por defecto, no con `.estado`, porque el
+  documento recién creado todavía no tiene esos campos: la app no los
+  escribe, los pone el municipio. Leer un campo que no existe es un
+  error, y en las reglas un error deniega: sin el valor por defecto,
+  reenviar un reporte que el municipio no tocó daba `permission-denied`.
+  Hace falta en los dos lados: con `merge`, el documento que resulta
+  tampoco tiene el campo si lo que se guarda no lo trae. Con `null` de
+  los dos lados la comparación da igual y se permite. Y si alguien manda
+  un `estado` donde el documento no tenía ninguno, no da igual y se
+  rechaza. Eso
   garantiza que la app no puede cambiar lo que decide el municipio. Es la
   misma idea que el `merge` sin esos campos, pero del lado del servidor:
   el `merge` es una promesa de mi código, y la regla es lo que se cumple
