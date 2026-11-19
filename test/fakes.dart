@@ -268,6 +268,9 @@ class ServicioFalso implements ReporteService {
   /// Lo último que le mandaron a `enviarReporte`.
   Map<String, dynamic>? ultimoEnviado;
 
+  /// Cuántas veces se llamó a `enviarReporte`.
+  int envios = 0;
+
   @override
   Future<List<Map<String, dynamic>>> obtenerReportes() async {
     pedidosDeReportes++;
@@ -304,6 +307,7 @@ class ServicioFalso implements ReporteService {
   @override
   Future<String> enviarReporte(Map<String, dynamic> reporte) async {
     ultimoEnviado = reporte;
+    envios++;
     return '7777';
   }
 
@@ -412,14 +416,14 @@ class TareasFalsas implements ServicioDeTareas {
 /// Conectividad falsa: la prueba decide si hay red y puede provocar un
 /// corte cuando quiera.
 class ConectividadFalsa implements ServicioDeConectividad {
-  ConectividadFalsa({this.redInicial = true});
+  ConectividadFalsa({bool redInicial = true}) : _hayRed = redInicial;
 
-  final bool redInicial;
+  bool _hayRed;
   final StreamController<bool> _controlador =
       StreamController<bool>.broadcast();
 
   @override
-  Future<bool> hayRed() async => redInicial;
+  Future<bool> hayRed() async => _hayRed;
 
   @override
   Stream<bool> get cambios => _controlador.stream;
@@ -431,7 +435,10 @@ class ConectividadFalsa implements ServicioDeConectividad {
   bool get tieneOyentes => _controlador.hasListener;
 
   /// Provoca un cambio de red desde la prueba.
-  void cambiar(bool hayRed) => _controlador.add(hayRed);
+  void cambiar(bool hayRed) {
+    _hayRed = hayRed;
+    _controlador.add(hayRed);
+  }
 
   Future<void> cerrar() => _controlador.close();
 }

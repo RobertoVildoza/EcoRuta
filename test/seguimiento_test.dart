@@ -70,7 +70,7 @@ void main() {
       demoraDeEnvio: Duration.zero,
     );
     await vm.cargar();
-    await vm.agregar(reporteDePrueba(id: 'a'));
+    await vm.agregar(reporteDePrueba(id: 'a', estado: EstadoReporte.pendiente));
 
     await Future<void>.delayed(const Duration(milliseconds: 50));
 

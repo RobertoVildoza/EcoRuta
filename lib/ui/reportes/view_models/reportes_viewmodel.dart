@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/preferencias/preferencias.dart';
 import '../../../data/repositories/reporte_repository.dart';
+import '../../../data/services/conectividad_service.dart';
 import '../../../data/services/notificaciones_service.dart';
 import '../../../data/services/reloj.dart';
 import '../../../data/services/tareas_service.dart';
@@ -32,6 +33,7 @@ class ReportesViewModel extends ChangeNotifier {
     Preferencias? preferencias,
     ServicioDeTareas? tareas,
     BusDeEventos? bus,
+    ServicioDeConectividad? conectividad,
     PoliticaDeAvisos politicaDeAvisos = const PoliticaDeAvisos(),
     DetectorDeParecidos detector = const DetectorDeParecidos(),
     Reloj reloj = const RelojDelSistema(),
@@ -43,7 +45,10 @@ class ReportesViewModel extends ChangeNotifier {
        _preferencias = preferencias,
        _tareas = tareas,
        _bus = bus,
-       _politicaDeAvisos = politicaDeAvisos;
+       _conectividad = conectividad,
+       _politicaDeAvisos = politicaDeAvisos {
+    _escucharLaRed(conectividad);
+  }
 
   /// Cuánto tarda la cola sin conexión en "recuperar señal".
   ///
@@ -56,6 +61,7 @@ class ReportesViewModel extends ChangeNotifier {
   final Preferencias? _preferencias;
   final ServicioDeTareas? _tareas;
   final BusDeEventos? _bus;
+  final ServicioDeConectividad? _conectividad;
   final PoliticaDeAvisos _politicaDeAvisos;
   final DetectorDeParecidos _detector;
   final Reloj _reloj;
@@ -71,6 +77,13 @@ class ReportesViewModel extends ChangeNotifier {
 
   /// Los temporizadores de la cola sin conexión, para poder cancelarlos.
   final List<Timer> _timers = [];
+
+  /// La suscripción a los cambios de red. Se cancela en `dispose`.
+  StreamSubscription<bool>? _suscripcionDeRed;
+
+  /// Los reportes que se están enviando ahora, para que el temporizador y
+  /// el reintento por red no manden el mismo dos veces a la vez.
+  final Set<String> _enviando = {};
 
   /// Las suscripciones al seguimiento, por id de reporte.
   ///
@@ -91,6 +104,7 @@ class ReportesViewModel extends ChangeNotifier {
     for (final Timer timer in _timers) {
       timer.cancel(); // si no, el Timer toca un modelo que ya no existe
     }
+    _suscripcionDeRed?.cancel();
     _dejarDeSeguirATodos();
     super.dispose();
   }
@@ -188,6 +202,7 @@ class ReportesViewModel extends ChangeNotifier {
       _reportes = await _repositorio.obtenerReportes();
       _estado = EstadoCarga.exito;
       _seguirALosAbiertos();
+      unawaited(_reintentarSiHayRed());
     } catch (_) {
       _estado = EstadoCarga.error;
     } finally {
@@ -219,13 +234,62 @@ class ReportesViewModel extends ChangeNotifier {
     _timers.add(Timer(demoraDeEnvio, () => _enviarPendiente(nuevo.id)));
   }
 
-  Future<void> _enviarPendiente(String id) async {
+  /// Reintenta los pendientes cuando vuelve la red con la app abierta.
+  ///
+  /// El Stream solo avisa de los CAMBIOS: para el pendiente que quedó de
+  /// una sesión anterior, `cargar` pregunta cómo está la red ahora (ver
+  /// `_reintentarSiHayRed`). La tarea de fondo todavía no sube nada (ver
+  /// `tareas_service.dart`).
+  void _escucharLaRed(ServicioDeConectividad? conectividad) {
+    _suscripcionDeRed = conectividad?.cambios.listen((bool hayRed) {
+      if (hayRed) unawaited(_reintentarPendientes());
+    }, onError: (Object _) {});
+  }
+
+  /// Al cargar la lista: si hay red, sube los pendientes que quedaron.
+  ///
+  /// Sin servicio de conectividad no se reintenta nada: no se puede saber
+  /// si hay red, y mandar a ciegas es lo que este chequeo evita.
+  Future<void> _reintentarSiHayRed() async {
+    final ServicioDeConectividad? conectividad = _conectividad;
+    if (conectividad == null) return;
     try {
+      if (!await conectividad.hayRed().timeout(const Duration(seconds: 5))) {
+        return;
+      }
+    } catch (error) {
+      debugPrint('[envio] no se pudo saber si hay red: $error');
+      return;
+    }
+    await _reintentarPendientes();
+  }
+
+  Future<void> _reintentarPendientes() async {
+    final List<String> ids = [
+      for (final Reporte reporte in _reportes)
+        if (reporte.estado == EstadoReporte.pendiente) reporte.id,
+    ];
+    debugPrint('[envio] volvió la red: ${ids.length} pendientes para enviar');
+    for (final String id in ids) {
+      await _enviarPendiente(id);
+    }
+  }
+
+  Future<void> _enviarPendiente(String id) async {
+    if (_descartado || !_enviando.add(id)) return;
+    try {
+      // Si ya salió (el temporizador y la red pueden llegar los dos), no
+      // se manda otra vez.
+      if (reporteActual(id)?.estado != EstadoReporte.pendiente) return;
+
       await _repositorio.enviarPendiente(id);
       _reportes = await _repositorio.obtenerReportes();
-    } catch (_) {
-      // Sigue pendiente: la tarea de fondo lo reintenta cuando haya red.
+    } catch (error) {
+      // Sigue pendiente hasta que vuelva la red.
+      debugPrint('[envio] $id sigue pendiente: $error');
       return;
+    } finally {
+      _enviando.remove(id);
     }
     _avisar();
     _seguir(id);

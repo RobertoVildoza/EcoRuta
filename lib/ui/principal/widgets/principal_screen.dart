@@ -86,6 +86,7 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
     preferencias: widget.preferencias,
     tareas: widget.tareas,
     bus: widget.bus,
+    conectividad: widget.conectividad,
   );
 
   late final ConectividadViewModel _conectividadViewModel =

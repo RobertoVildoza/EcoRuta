@@ -83,7 +83,9 @@ void main() {
         demoraDeEnvio: Duration.zero,
       );
       await vm.cargar();
-      await vm.agregar(reporteDePrueba(id: 'a'));
+      await vm.agregar(
+        reporteDePrueba(id: 'a', estado: EstadoReporte.pendiente),
+      );
 
       // La cola de envío y el seguimiento son asincrónicos: le damos al
       // bucle de eventos tiempo de atenderlos.

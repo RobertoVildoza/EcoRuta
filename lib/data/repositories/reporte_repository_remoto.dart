@@ -5,6 +5,7 @@ import '../../domain/models/punto.dart';
 import '../../domain/models/reporte.dart';
 import '../db/punto_dao.dart';
 import '../db/reporte_dao.dart';
+import '../services/conectividad_service.dart';
 import '../services/reloj.dart';
 import '../services/reporte_service.dart';
 import 'reporte_repository.dart';
@@ -24,14 +25,24 @@ import 'reporte_repository.dart';
 // ahí el repositorio corre sin ellos y funciona igual, solo que sin
 // guardar nada. Quién decide eso es `Capacidades`, en main.dart.
 
+/// El envío no salió porque el teléfono no tiene red.
+class SinRedException implements Exception {
+  const SinRedException();
+
+  @override
+  String toString() => 'SinRedException: sin red, el reporte sigue pendiente';
+}
+
 class ReporteRepositoryRemoto implements ReporteRepository {
   ReporteRepositoryRemoto(
     this._service, {
     ReporteDao? reporteDao,
     PuntoDao? puntoDao,
+    ServicioDeConectividad? conectividad,
     Reloj reloj = const RelojDelSistema(),
   }) : _reporteDao = reporteDao,
        _puntoDao = puntoDao,
+       _conectividad = conectividad,
        _reloj = reloj;
 
   /// Cuánto esperamos una respuesta antes de darla por perdida.
@@ -44,6 +55,7 @@ class ReporteRepositoryRemoto implements ReporteRepository {
   final ReporteService _service;
   final ReporteDao? _reporteDao;
   final PuntoDao? _puntoDao;
+  final ServicioDeConectividad? _conectividad;
   final Reloj _reloj;
 
   List<Reporte>? _reportes;
@@ -223,6 +235,15 @@ class ReporteRepositoryRemoto implements ReporteRepository {
     final List<Reporte> reportes = await _listaEditable();
     final int i = reportes.indexWhere((reporte) => reporte.id == id);
     if (i == -1) return; // lo borraron mientras esperaba señal
+
+    // Sin red Firestore no falla: encola la escritura y la da por buena,
+    // y el reporte nunca se vería "pendiente de envío". Por eso se
+    // pregunta ANTES de mandar, y sin red el envío falla y sigue pendiente.
+    final ServicioDeConectividad? conectividad = _conectividad;
+    if (conectividad != null &&
+        !await conectividad.hayRed().timeout(limiteDeEspera)) {
+      throw const SinRedException();
+    }
 
     final String numero = await _service
         .enviarReporte(reportes[i].aJson())

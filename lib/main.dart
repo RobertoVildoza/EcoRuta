@@ -76,8 +76,13 @@ Future<void> main() async {
   // probar sin red: cambiar esta línea alcanza.
   final ReporteService service = ReporteServiceFirestore();
 
+  // La conectividad se crea antes que el repositorio: este la consulta
+  // antes de enviar un reporte, y la pantalla reutiliza la misma.
+  final ServicioDeConectividad conectividad = ConectividadConPlus();
+
   final ReporteRepository repositorio = ReporteRepositoryRemoto(
     service,
+    conectividad: conectividad,
     reporteDao: reporteDao,
     puntoDao: puntoDao,
   );
@@ -85,8 +90,6 @@ Future<void> main() async {
   final ServicioDeNotificaciones notificaciones =
       await NotificacionesConPlugin.crear();
   final ServicioDeTareas tareas = await TareasConWorkmanager.crear();
-
-  final ServicioDeConectividad conectividad = ConectividadConPlus();
 
   final ServicioDeCamara camara = CamaraConImagePicker();
 
