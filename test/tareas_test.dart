@@ -1,6 +1,8 @@
 import 'package:ecoruta/data/preferencias/preferencias.dart';
-import 'package:ecoruta/data/services/tareas_service.dart';
+import 'package:ecoruta/data/repositories/subida_de_pendientes.dart';
+import 'package:ecoruta/tarea_de_fondo.dart';
 import 'package:ecoruta/ui/ajustes/view_models/ajustes_viewmodel.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -12,6 +14,9 @@ import 'fakes.dart';
 // preferencias; la app la lee después. Acá se prueba esa marca sin el
 // plugin: lo que no se puede probar sin un teléfono es que el sistema
 // la dispare con la app cerrada.
+
+Future<ResultadoDeSubida> _sinNadaQueSubir() async =>
+    const ResultadoDeSubida(subidos: 0, fallidos: 0);
 
 /// Un almacenamiento al que no se puede escribir.
 base class _AlmacenRoto extends InMemorySharedPreferencesAsync {
@@ -75,6 +80,7 @@ void main() {
     final salioBien = await ejecutarTareaDeFondo(
       preferencias,
       RelojFijo(cuando),
+      _sinNadaQueSubir,
     );
 
     expect(salioBien, isTrue);
@@ -88,8 +94,61 @@ void main() {
     final salioBien = await ejecutarTareaDeFondo(
       preferencias,
       RelojFijo(cuando),
+      _sinNadaQueSubir,
     );
 
     expect(salioBien, isFalse);
+  });
+
+  group('la tarea de fondo', () {
+    test('la tarea devuelve false si algún pendiente no subió', () async {
+      final salioBien = await ejecutarTareaDeFondo(
+        preferenciasEnMemoria(),
+        RelojFijo(cuando),
+        () async => const ResultadoDeSubida(subidos: 1, fallidos: 1),
+      );
+
+      expect(salioBien, isFalse);
+    });
+
+    test('la tarea devuelve false si la subida lanza', () async {
+      final salioBien = await ejecutarTareaDeFondo(
+        preferenciasEnMemoria(),
+        RelojFijo(cuando),
+        () async => throw StateError('sin base'),
+      );
+
+      expect(salioBien, isFalse);
+    });
+
+    test('la marca de la hora queda aunque la subida falle', () async {
+      final preferencias = preferenciasEnMemoria();
+
+      await ejecutarTareaDeFondo(
+        preferencias,
+        RelojFijo(cuando),
+        () async => throw StateError('sin red'),
+      );
+
+      expect(await preferencias.ultimaTarea(), cuando);
+    });
+  });
+
+  group('Firebase ya inicializado', () {
+    test('"duplicate-app" no hace fallar la tarea', () async {
+      await inicializarFirebaseSiHaceFalta(
+        () async =>
+            throw FirebaseException(plugin: 'core', code: 'duplicate-app'),
+      );
+    });
+
+    test('cualquier otro error sí se propaga', () async {
+      expect(
+        inicializarFirebaseSiHaceFalta(
+          () async => throw FirebaseException(plugin: 'core', code: 'otro'),
+        ),
+        throwsA(isA<FirebaseException>()),
+      );
+    });
   });
 }

@@ -20,12 +20,15 @@ import 'data/services/ubicacion_service.dart';
 import 'domain/eventos.dart';
 import 'firebase_options.dart';
 import 'plataforma/capacidades.dart';
+import 'tarea_de_fondo.dart';
 import 'ui/bienvenida/widgets/bienvenida_screen.dart';
 import 'ui/core/tema.dart';
 import 'ui/core/version.dart';
 import 'ui/principal/widgets/principal_screen.dart';
 
-// El único lugar de la app que sabe cómo está armada.
+// El lugar donde se arma la app cuando el vecino la abre. El otro punto
+// de armado es `tarea_de_fondo.dart`: la tarea en segundo plano corre en
+// otro isolate, que no comparte nada con esto, y se arma sola.
 //
 // Las piezas se crean de abajo hacia arriba y se le pasan a la
 // siguiente: base de datos → DAO → servicio → repositorio → pantalla.
@@ -89,7 +92,9 @@ Future<void> main() async {
 
   final ServicioDeNotificaciones notificaciones =
       await NotificacionesConPlugin.crear();
-  final ServicioDeTareas tareas = await TareasConWorkmanager.crear();
+  final ServicioDeTareas tareas = await TareasConWorkmanager.crear(
+    callbackDispatcher,
+  );
 
   final ServicioDeCamara camara = CamaraConImagePicker();
 

@@ -247,8 +247,8 @@ class ReportesViewModel extends ChangeNotifier {
   ///
   /// El Stream solo avisa de los CAMBIOS: para el pendiente que quedó de
   /// una sesión anterior, `cargar` pregunta cómo está la red ahora (ver
-  /// `_reintentarSiHayRed`). La tarea de fondo todavía no sube nada (ver
-  /// `tareas_service.dart`).
+  /// `_reintentarSiHayRed`). Con la app cerrada los sube la tarea de fondo
+  /// (ver `tarea_de_fondo.dart`).
   void _escucharLaRed(ServicioDeConectividad? conectividad) {
     _suscripcionDeRed = conectividad?.cambios.listen((bool hayRed) {
       if (hayRed) unawaited(_reintentarTrasVolverLaRed());
