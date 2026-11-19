@@ -131,7 +131,7 @@ class ReporteRepositoryRemoto implements ReporteRepository {
         .obtenerReportes()
         .timeout(limiteDeEspera);
     final List<Reporte> delMunicipio = _conservandoLasFotos(
-      crudos.map(Reporte.desdeJson),
+      _convertir(crudos, Reporte.desdeJson, 'reporte'),
       teniamos,
     );
 
@@ -174,11 +174,36 @@ class ReporteRepositoryRemoto implements ReporteRepository {
     ];
   }
 
+  /// Convierte cada documento y se salta el que no se puede leer.
+  ///
+  /// Un solo documento mal escrito (un estado que no existe, un campo con
+  /// el tipo equivocado) no puede dejar la pantalla vacía: se descarta ese
+  /// y el resto se carga. Se atrapa `Object` y no `Exception` porque un
+  /// tipo equivocado lanza `TypeError`, que es un `Error`.
+  ///
+  /// No se salta en silencio: cada descarte queda en el log con cuál fue y
+  /// por qué.
+  List<T> _convertir<T>(
+    Iterable<Map<String, dynamic>> crudos,
+    T Function(Map<String, dynamic>) convertir,
+    String nombre,
+  ) {
+    final List<T> convertidos = [];
+    for (final Map<String, dynamic> crudo in crudos) {
+      try {
+        convertidos.add(convertir(crudo));
+      } catch (error) {
+        debugPrint('[datos] $nombre salteado ($crudo): $error');
+      }
+    }
+    return convertidos;
+  }
+
   Future<List<Punto>> _pedirPuntosAlServicio() async {
     final List<Map<String, dynamic>> crudos = await _service
         .obtenerPuntos()
         .timeout(limiteDeEspera);
-    final List<Punto> puntos = crudos.map(Punto.desdeJson).toList();
+    final List<Punto> puntos = _convertir(crudos, Punto.desdeJson, 'punto');
     _puntos = puntos;
     await _puntoDao?.guardarTodos(puntos);
     return puntos;

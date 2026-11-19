@@ -252,6 +252,11 @@ class ServicioFalso implements ReporteService {
   int pedidosDeReportes = 0;
   int pedidosDePuntos = 0;
 
+  /// Si se pone, `obtenerReportes` / `obtenerPuntos` devuelven esto en
+  /// lugar de los datos fijos: sirve para meter un documento roto.
+  List<Map<String, dynamic>>? reportesCrudos;
+  List<Map<String, dynamic>>? puntosCrudos;
+
   /// El estado de 'r1' en el listado. Cambiarlo es como si el municipio
   /// lo moviera.
   String estadoDelListado = 'recibido';
@@ -266,6 +271,7 @@ class ServicioFalso implements ReporteService {
   @override
   Future<List<Map<String, dynamic>>> obtenerReportes() async {
     pedidosDeReportes++;
+    if (reportesCrudos != null) return reportesCrudos!;
     return [
       {
         'id': 'r1',
@@ -283,6 +289,7 @@ class ServicioFalso implements ReporteService {
   @override
   Future<List<Map<String, dynamic>>> obtenerPuntos() async {
     pedidosDePuntos++;
+    if (puntosCrudos != null) return puntosCrudos!;
     return const [
       {
         'tipo': 'corte',
