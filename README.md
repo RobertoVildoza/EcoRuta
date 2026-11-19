@@ -916,6 +916,165 @@ nativas de las tres arquitecturas, y cada teléfono usa solo una. Con
 `flutter build apk --split-per-abi` sale un APK por arquitectura; el que
 corresponde a un teléfono actual, como el S24, es el de `arm64-v8a`.
 
+### 3.20 El backend: Firestore
+
+Hasta la 5.0 el único servicio era el simulado. En la 6.0 hay uno real,
+y esta sección cuenta cómo está armado.
+
+**Una clase abstracta, dos implementaciones.** `ReporteService` ya era
+la frontera: el repositorio lo recibe por constructor y no sabe qué hay
+del otro lado. La 6.0 lo deja como clase abstracta con
+`ReporteServiceSimulado` (datos fijos y demoras, para las pruebas) y
+`ReporteServiceFirestore` (el real). Cambiar de uno a otro no tocó el
+repositorio ni ningún ViewModel por tres motivos. El repositorio importa
+solo `reporte_service.dart`, nunca una implementación. Los dos servicios
+devuelven lo mismo: mapas con la forma del JSON, con `fecha_alta` como
+texto y `estado` con el nombre del enum. Y quien elige cuál se usa es
+quien arma la app: una línea en `main.dart` (`ReporteServiceFirestore()`)
+y otra en `tarea_de_fondo.dart`.
+
+**Dos colecciones.**
+
+- `reportes`: un documento por reporte. Trae `titulo`, `direccion`,
+  `categoria`, `fecha_alta`, `zona`, `latitud`, `longitud`,
+  `descripcion` y `motivo_baja`, que son los que escribe el vecino, y
+  `estado`, `numero` y `fecha_resolucion`, que son del municipio.
+- `puntos`: los del mapa. Cada documento trae `tipo`, `titulo`,
+  `detalle`, `latitud`, `longitud` y `programado`. La app los **lee** y
+  nunca los escribe: cargué la colección yo, a mano, en la consola.
+
+**El id del documento es el id del reporte.** No lo genera Firestore. Así
+el vecino y el municipio hablan del mismo documento, y reenviar un
+reporte lo pisa en lugar de duplicarlo. Es lo que vuelve seguro que la
+tarea de fondo se reintente. Al leer, el id del documento manda sobre
+cualquier `id` que venga adentro: si no, el repositorio podría duplicar
+reportes sin que se note.
+
+**La foto no viaja.** `aJson` no la incluye. Un documento de Firestore
+admite 1 MiB como máximo, y cada lectura de la lista bajaría todas las
+fotos cuando la lista solo necesita texto. La foto se queda en el
+teléfono: el servidor no la tiene.
+
+**La escritura es con `SetOptions(merge: true)` y manda solo lo del
+vecino.** Nunca manda `estado`, `numero` ni `fecha_resolucion`. Con
+`merge`, un campo que se manda se pisa. Entonces, si el reporte ya lo
+había movido el municipio y la app lo reenviaba entero (por ejemplo,
+porque la tarea de fondo reintentó), le devolvía el estado a
+"pendiente" y le borraba el número y la fecha. Al no mandarlos, un
+reenvío no pisa nada. Y como el documento todavía no tiene `estado`
+cuando lo crea el vecino, al leerlo se completa: que exista ya significa
+"recibido" y sin número. Además, escribir con `merge` no obliga a leer
+antes, y esa lectura previa fallaba con `unavailable` cuando el cliente
+de Firestore se creía sin red.
+
+**El seguimiento es `snapshots()`.** `seguirReporte` se suscribe al
+documento del reporte y Firestore emite el estado actual apenas uno se
+suscribe, y después cada vez que el documento cambia en el servidor. Es
+un `Stream` de verdad, no un `Timer` que pregunta. El primer dato no se
+descarta: si el municipio movió el reporte con la app cerrada, es
+justamente el cambio que el vecino tiene que ver. Lo único que se filtra
+es la repetición, porque un cambio en otro campo despierta el `Stream`
+sin que el estado haya cambiado. No lleva `timeout`, porque un reporte
+puede pasar días en el mismo estado. Y no lanza: si la base falla, el
+`Stream` termina y el vecino conserva el último estado que vio.
+
+**Las reglas de seguridad.** Lo que protege la base son las reglas, no
+esconder `google-services.json`. Los datos que trae ese archivo y
+`lib/firebase_options.dart` (el identificador del proyecto y una clave
+de API) no dan acceso por sí solos: identifican el proyecto, y las reglas
+deciden qué puede hacer cada pedido. Por eso los dos archivos están
+commiteados. Las reglas están en `firestore.rules`, referenciado desde
+`firebase.json`, y son las mismas que están publicadas en la consola:
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /reportes/{id} {
+      allow read: if true;
+      allow create: if true;
+      allow update: if request.resource.data.estado == resource.data.estado
+                 && request.resource.data.numero == resource.data.numero;
+      allow delete: if false;
+    }
+    match /puntos/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
+```
+
+Bloque por bloque:
+
+- **`reportes`, leer y crear: abiertos.** El vecino reporta sin cuenta:
+  la app no tiene login, así que no hay a quién exigirle nada. Y leer
+  está abierto porque el mapa y la lista traen todos los reportes.
+- **`reportes`, actualizar.** Se permite solo si el `estado` y el
+  `numero` del documento que resulta son iguales a los que ya tenía. Eso
+  garantiza que la app no puede cambiar lo que decide el municipio. Es la
+  misma idea que el `merge` sin esos campos, pero del lado del servidor:
+  el `merge` es una promesa de mi código, y la regla es lo que se cumple
+  aunque otro cliente mande otra cosa.
+- **`reportes`, borrar: cerrado.** Un reporte no se borra desde la app,
+  y como la configuración del cliente es pública, tampoco desde ningún
+  otro cliente.
+- **`puntos`: solo lectura.** La colección la cargué yo a mano en la
+  consola, y nadie la escribe desde la app. Que escribir esté cerrado
+  evita que un cliente cualquiera agregue o mueva puntos del mapa.
+- **La última línea** cierra todo lo demás. Cualquier colección que no
+  nombre un bloque de arriba no se puede ni leer ni escribir. Firestore
+  ya niega lo que ninguna regla permite, así que la línea no cambia el
+  resultado: deja escrito que lo cerrado es a propósito.
+
+**Lo que estas reglas no cubren.** Hay que decirlo claro:
+
+- Como `create` está abierto, **cualquiera con la configuración del
+  cliente puede crear reportes**, tantos como quiera, con cualquier
+  contenido. Y la configuración está en el repositorio y en el APK.
+- `create` ni siquiera mira `estado` ni `numero`: un reporte creado por
+  fuera de la app puede nacer ya "resuelto".
+- La condición del `update` protege `estado` y `numero`, pero no
+  `fecha_resolucion` ni el resto de los campos: quien conozca el id de un
+  reporte puede reescribirle el título o la dirección.
+- Leer está abierto: cualquiera puede bajar todos los reportes, con su
+  dirección y su ubicación.
+
+La defensa real sería **App Check** (que solo la app firmada pueda
+hablar con la base) o **autenticación anónima** (para atar cada reporte a
+un usuario y poder limitarlos). **No está hecho.** Para un MVP con datos
+de prueba es una decisión razonable; para publicarlo no.
+
+**Un reporte sin red, de punta a punta.**
+
+1. El vecino carga el reporte. Nace `pendiente` y sin número, y se guarda
+   en la base local.
+2. `ReportesViewModel.agregar` le encarga al sistema que lo suba: una
+   tarea de `workmanager` con la restricción `NetworkType.connected`, es
+   decir, "cuando haya red". Si ya hay una esperando no se encola otra.
+3. Con la app abierta, la app lo intenta a los pocos segundos, cuando
+   vuelve la red y al cargar la lista. Antes de mandar, el repositorio
+   pregunta si hay red. No es un detalle: sin red Firestore **no falla**,
+   deja la escritura en cola y la da por buena, y el reporte nunca se
+   vería "pendiente de envío". Por eso se pregunta antes, y sin red el
+   envío falla y el reporte sigue pendiente.
+4. Con la app cerrada, el sistema despierta la tarea cuando hay red.
+   Corre `subirPendientes`: lee de la base los que están `pendiente`,
+   los manda a Firestore y anota `recibido` en la base, para que la app
+   lo vea al abrir.
+5. Si algún reporte no sube, la tarea devuelve `false`. Es la señal con
+   la que `workmanager` le avisa al sistema que no terminó, y el sistema
+   la vuelve a programar. Adentro no hay esperas ni reintentos propios:
+   reintentar es trabajo del sistema, que sabe cuándo conviene.
+
+`lib/tarea_de_fondo.dart` es una **segunda raíz de composición**. La tarea
+corre en otro isolate, que arranca de cero y no comparte nada con la
+app: ni la memoria, ni los objetos que armó `main.dart`. Alguien tiene
+que construirle sus propias piezas (Firebase, la base, el DAO y el
+servicio), y ese alguien es ese archivo. Es el único lugar, además de
+`main.dart`, donde se arman cosas.
+
 ---
 
 ## 4. Cobertura de los apuntes

@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /reportes/{id} {
+      allow read: if true;
+      allow create: if true;
+      allow update: if request.resource.data.estado == resource.data.estado
+                 && request.resource.data.numero == resource.data.numero;
+      allow delete: if false;
+    }
+    match /puntos/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

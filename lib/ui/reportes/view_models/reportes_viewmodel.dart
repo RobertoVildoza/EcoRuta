@@ -51,7 +51,8 @@ class ReportesViewModel extends ChangeNotifier {
     _escucharLaRed(conectividad);
   }
 
-  /// Cuánto tarda la cola sin conexión en "recuperar señal".
+  /// Cuánto se espera, después de cargar un reporte, para el primer intento
+  /// de envío con la app abierta.
   ///
   /// Llega por constructor para que las pruebas puedan ponerla en cero
   /// en vez de esperar cuatro segundos de verdad.
@@ -230,8 +231,10 @@ class ReportesViewModel extends ChangeNotifier {
   ///    cargado en un subsuelo sin señal llegue al municipio.
   /// 2. Se avisa al resto de la app con el bus, para que el mapa muestre
   ///    el punto nuevo.
-  /// 3. A los [demoraDeEnvio] segundos la cola simula que recuperó señal
-  ///    y lo envía.
+  /// 3. Con la app abierta, a los [demoraDeEnvio] se intenta enviarlo. El
+  ///    repositorio pregunta antes si hay red: sin red el envío falla y el
+  ///    reporte sigue pendiente, y lo reintenta la app cuando vuelve la
+  ///    red o, con la app cerrada, la tarea del punto 1.
   Future<void> agregar(Reporte nuevo) async {
     await _repositorio.agregar(nuevo);
     _reportes = await _repositorio.obtenerReportes();
