@@ -38,6 +38,7 @@ class ReportesViewModel extends ChangeNotifier {
     DetectorDeParecidos detector = const DetectorDeParecidos(),
     Reloj reloj = const RelojDelSistema(),
     this.demoraDeEnvio = const Duration(seconds: 4),
+    this.esperaTrasVolverLaRed = const Duration(seconds: 5),
   }) : _repositorio = repositorio,
        _detector = detector,
        _reloj = reloj,
@@ -55,6 +56,14 @@ class ReportesViewModel extends ChangeNotifier {
   /// Llega por constructor para que las pruebas puedan ponerla en cero
   /// en vez de esperar cuatro segundos de verdad.
   final Duration demoraDeEnvio;
+
+  /// Cuánto se espera, después de que vuelve la red, para reintentar.
+  ///
+  /// La interfaz de red vuelve ANTES que la conexión utilizable:
+  /// connectivity_plus avisa, pero el cliente de Firestore todavía se cree
+  /// offline y el envío falla. Se espera ese tiempo y, si igual falla, se
+  /// vuelve a intentar una vez más tras otra espera igual.
+  final Duration esperaTrasVolverLaRed;
 
   final ReporteRepository _repositorio;
   final ServicioDeNotificaciones? _notificaciones;
@@ -242,7 +251,7 @@ class ReportesViewModel extends ChangeNotifier {
   /// `tareas_service.dart`).
   void _escucharLaRed(ServicioDeConectividad? conectividad) {
     _suscripcionDeRed = conectividad?.cambios.listen((bool hayRed) {
-      if (hayRed) unawaited(_reintentarPendientes());
+      if (hayRed) unawaited(_reintentarTrasVolverLaRed());
     }, onError: (Object _) {});
   }
 
@@ -264,35 +273,62 @@ class ReportesViewModel extends ChangeNotifier {
     await _reintentarPendientes();
   }
 
-  Future<void> _reintentarPendientes() async {
+  /// Espera, reintenta y, si algo falló, espera y reintenta UNA vez más.
+  /// Dos intentos espaciados alcanzan: no es un sistema de reintentos.
+  Future<void> _reintentarTrasVolverLaRed() async {
+    for (int intento = 1; intento <= 2; intento++) {
+      await _esperar(esperaTrasVolverLaRed);
+      if (_descartado) return;
+
+      debugPrint('[envio] volvió la red: intento $intento de 2');
+      if (await _reintentarPendientes() == 0) return;
+    }
+  }
+
+  /// Una espera que `dispose` puede cancelar: el temporizador está en
+  /// `_timers`.
+  Future<void> _esperar(Duration duracion) {
+    final Completer<void> espera = Completer<void>();
+    _timers.add(Timer(duracion, espera.complete));
+    return espera.future;
+  }
+
+  /// Envía los pendientes y devuelve cuántos fallaron.
+  Future<int> _reintentarPendientes() async {
     final List<String> ids = [
       for (final Reporte reporte in _reportes)
         if (reporte.estado == EstadoReporte.pendiente) reporte.id,
     ];
-    debugPrint('[envio] volvió la red: ${ids.length} pendientes para enviar');
+    debugPrint('[envio] ${ids.length} pendientes para enviar');
+    int fallaron = 0;
     for (final String id in ids) {
-      await _enviarPendiente(id);
+      if (!await _enviarPendiente(id)) fallaron++;
     }
+    return fallaron;
   }
 
-  Future<void> _enviarPendiente(String id) async {
-    if (_descartado || !_enviando.add(id)) return;
+  /// Envía el reporte [id]. Devuelve `false` solo si el envío falló: que
+  /// ya hubiera salido, o estuviera saliendo, no es un fallo.
+  Future<bool> _enviarPendiente(String id) async {
+    if (_descartado || !_enviando.add(id)) return true;
     try {
       // Si ya salió (el temporizador y la red pueden llegar los dos), no
       // se manda otra vez.
-      if (reporteActual(id)?.estado != EstadoReporte.pendiente) return;
+      if (reporteActual(id)?.estado != EstadoReporte.pendiente) return true;
 
       await _repositorio.enviarPendiente(id);
       _reportes = await _repositorio.obtenerReportes();
     } catch (error) {
       // Sigue pendiente hasta que vuelva la red.
       debugPrint('[envio] $id sigue pendiente: $error');
-      return;
+      return false;
     } finally {
       _enviando.remove(id);
     }
+    debugPrint('[envio] $id enviado');
     _avisar();
     _seguir(id);
+    return true;
   }
 
   /// Sigue a todos los reportes que todavía pueden cambiar.

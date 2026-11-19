@@ -59,6 +59,7 @@ void main() {
         ),
         conectividad: ConectividadFalsa(redInicial: false),
         demoraDeEnvio: Duration.zero,
+        esperaTrasVolverLaRed: Duration.zero,
       );
       await vm.cargar();
       await vm.agregar(_pendiente('nuevo'));
@@ -78,6 +79,7 @@ void main() {
         repositorio: ReporteRepositoryRemoto(servicio, conectividad: red),
         conectividad: red,
         demoraDeEnvio: Duration.zero,
+        esperaTrasVolverLaRed: Duration.zero,
       );
       await vm.cargar();
       await vm.agregar(_pendiente('nuevo'));
@@ -97,6 +99,7 @@ void main() {
         repositorio: ReporteRepositoryRemoto(servicio, conectividad: red),
         conectividad: red,
         demoraDeEnvio: Duration.zero,
+        esperaTrasVolverLaRed: Duration.zero,
       );
       await vm.cargar();
       await vm.agregar(_pendiente('nuevo'));
@@ -119,6 +122,7 @@ void main() {
         repositorio: ReporteRepositoryRemoto(servicio, conectividad: red),
         conectividad: red,
         demoraDeEnvio: Duration.zero,
+        esperaTrasVolverLaRed: Duration.zero,
       );
       await vm.cargar();
       await vm.agregar(_pendiente('nuevo'));
@@ -144,6 +148,7 @@ void main() {
         repositorio: repositorio,
         conectividad: red,
         demoraDeEnvio: Duration.zero,
+        esperaTrasVolverLaRed: Duration.zero,
       );
 
       await vm.cargar();
@@ -164,6 +169,7 @@ void main() {
         repositorio: repositorio,
         conectividad: red,
         demoraDeEnvio: Duration.zero,
+        esperaTrasVolverLaRed: Duration.zero,
       );
 
       await vm.cargar();
@@ -183,6 +189,7 @@ void main() {
         repositorio: repositorio,
         conectividad: ConectividadFalsa(redInicial: false),
         demoraDeEnvio: Duration.zero,
+        esperaTrasVolverLaRed: Duration.zero,
       );
 
       await vm.cargar();
@@ -202,6 +209,7 @@ void main() {
         repositorio: repositorio,
         conectividad: red,
         demoraDeEnvio: Duration.zero,
+        esperaTrasVolverLaRed: Duration.zero,
       );
 
       // Es lo que pasa al volver a la app: `_actualizarTodo` vuelve a
@@ -215,12 +223,103 @@ void main() {
       vm.dispose();
     });
 
+    test('al volver la red espera antes de reintentar', () async {
+      final servicio = ServicioFalso();
+      final red = ConectividadFalsa(redInicial: false);
+      final vm = ReportesViewModel(
+        repositorio: ReporteRepositoryRemoto(servicio, conectividad: red),
+        conectividad: red,
+        demoraDeEnvio: Duration.zero,
+        esperaTrasVolverLaRed: const Duration(milliseconds: 300),
+      );
+      await vm.cargar();
+      await vm.agregar(_pendiente('nuevo'));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      red.cambiar(true);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+
+      // La interfaz volvió, pero la conexión todavía no sirve: no se toca
+      // el servicio hasta que pase la espera.
+      expect(servicio.intentos, 0);
+
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      expect(servicio.envios, 1);
+
+      vm.dispose();
+    });
+
+    test('si el primer intento falla, reintenta una vez más', () async {
+      final servicio = ServicioFalso()..fallosPorHacer = 1;
+      final red = ConectividadFalsa(redInicial: false);
+      final vm = ReportesViewModel(
+        repositorio: ReporteRepositoryRemoto(servicio, conectividad: red),
+        conectividad: red,
+        demoraDeEnvio: Duration.zero,
+        esperaTrasVolverLaRed: Duration.zero,
+      );
+      await vm.cargar();
+      await vm.agregar(_pendiente('nuevo'));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      red.cambiar(true);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+
+      expect(servicio.intentos, 2);
+      expect(vm.reporteActual('nuevo')!.estado, EstadoReporte.recibido);
+
+      vm.dispose();
+    });
+
+    test('si falla las dos veces, no insiste más', () async {
+      final servicio = ServicioFalso()..fallosPorHacer = 10;
+      final red = ConectividadFalsa(redInicial: false);
+      final vm = ReportesViewModel(
+        repositorio: ReporteRepositoryRemoto(servicio, conectividad: red),
+        conectividad: red,
+        demoraDeEnvio: Duration.zero,
+        esperaTrasVolverLaRed: Duration.zero,
+      );
+      await vm.cargar();
+      await vm.agregar(_pendiente('nuevo'));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      red.cambiar(true);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+
+      expect(servicio.intentos, 2);
+      expect(vm.reporteActual('nuevo')!.estado, EstadoReporte.pendiente);
+
+      vm.dispose();
+    });
+
+    test('dispose durante la espera cancela el reintento', () async {
+      final servicio = ServicioFalso();
+      final red = ConectividadFalsa(redInicial: false);
+      final vm = ReportesViewModel(
+        repositorio: ReporteRepositoryRemoto(servicio, conectividad: red),
+        conectividad: red,
+        demoraDeEnvio: Duration.zero,
+        esperaTrasVolverLaRed: const Duration(milliseconds: 100),
+      );
+      await vm.cargar();
+      await vm.agregar(_pendiente('nuevo'));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      red.cambiar(true);
+
+      vm.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+
+      expect(servicio.intentos, 0);
+    });
+
     test('dispose deja de escuchar la red', () async {
       final red = ConectividadFalsa();
       final vm = ReportesViewModel(
         repositorio: RepositorioFalso(),
         conectividad: red,
         demoraDeEnvio: Duration.zero,
+        esperaTrasVolverLaRed: Duration.zero,
       );
       expect(red.tieneOyentes, isTrue);
 

@@ -268,8 +268,15 @@ class ServicioFalso implements ReporteService {
   /// Lo último que le mandaron a `enviarReporte`.
   Map<String, dynamic>? ultimoEnviado;
 
-  /// Cuántas veces se llamó a `enviarReporte`.
+  /// Cuántas veces se llamó a `enviarReporte` y salió bien.
   int envios = 0;
+
+  /// Cuántas veces se llamó, saliera bien o no.
+  int intentos = 0;
+
+  /// Cuántos de los próximos envíos fallan, como un cliente que todavía
+  /// se cree offline.
+  int fallosPorHacer = 0;
 
   @override
   Future<List<Map<String, dynamic>>> obtenerReportes() async {
@@ -306,6 +313,11 @@ class ServicioFalso implements ReporteService {
 
   @override
   Future<String> enviarReporte(Map<String, dynamic> reporte) async {
+    intentos++;
+    if (fallosPorHacer > 0) {
+      fallosPorHacer--;
+      throw Exception('client is offline');
+    }
     ultimoEnviado = reporte;
     envios++;
     return '7777';

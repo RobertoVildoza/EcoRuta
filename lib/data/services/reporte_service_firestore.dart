@@ -46,12 +46,13 @@ class ReporteServiceFirestore implements ReporteService {
         .get()
         .timeout(limiteDeFirestore);
 
-    // El id del documento manda: si el contenido trajera otro `id`, el
-    // repositorio reemplazaría o duplicaría reportes sin que se note.
+    // El id del documento manda (lo pone `conLosDatosDelMunicipio`): si el
+    // contenido trajera otro `id`, el repositorio reemplazaría o
+    // duplicaría reportes sin que se note.
     return [
       for (final QueryDocumentSnapshot<Map<String, dynamic>> documento
           in consulta.docs)
-        {...documento.data(), 'id': documento.id},
+        conLosDatosDelMunicipio(documento.data(), documento.id),
     ];
   }
 
@@ -71,8 +72,14 @@ class ReporteServiceFirestore implements ReporteService {
   /// `Reporte.desdeJson` para TODA la lista, no solo para ese reporte. Si
   /// falta algo se lanza antes de escribir.
   ///
-  /// El número lo asigna el municipio. Si el documento ya tiene uno se
-  /// conserva; si no, queda [sinNumero] hasta que el municipio lo cargue.
+  /// Escribe con `merge` y solo los campos del vecino ([datosDelVecino]).
+  /// El estado, el número y la fecha de resolución son del municipio: al
+  /// no mandarlos, un reenvío no los pisa. Y como no hace falta leer el
+  /// documento antes, el envío no depende de que el cliente de Firestore
+  /// se crea online (la lectura previa fallaba con `unavailable`).
+  ///
+  /// El número lo asigna el municipio, así que acá no se conoce: se
+  /// devuelve [sinNumero] y el real llega con el próximo `refrescar`.
   ///
   /// OJO con el timeout: sin señal, Firestore deja la escritura en cola y
   /// la manda cuando vuelve la red, así que puede terminar guardándose
@@ -92,23 +99,51 @@ class ReporteServiceFirestore implements ReporteService {
       throw ArgumentError('Al reporte $id le faltan: ${faltan.join(', ')}');
     }
 
-    final DocumentReference<Map<String, dynamic>> documento = _reportes.doc(id);
-    final DocumentSnapshot<Map<String, dynamic>> existente = await documento
-        .get()
-        .timeout(limiteDeFirestore);
-    final String numero = existente.data()?['numero'] as String? ?? sinNumero;
-
     // La foto NO viaja (`aJson` no la incluye). Iría a Firebase Storage y
     // acá quedaría solo su dirección: en Firestore no, porque un documento
     // admite 1 MiB como máximo (una foto comprimida se acerca o lo pasa) y
     // cada lectura de la lista bajaría todas las fotos, cuando la lista
     // solo necesita texto. El repositorio conserva la foto local, así que
     // no se pierde.
-    await documento
-        .set({...reporte, 'estado': 'recibido', 'numero': numero})
+    await _reportes
+        .doc(id)
+        .set(datosDelVecino(reporte), SetOptions(merge: true))
         .timeout(limiteDeFirestore);
-    return numero;
+    return sinNumero;
   }
+
+  /// Los campos que escribe el vecino: el reporte sin lo que decide el
+  /// municipio (`estado`, `numero`, `fecha_resolucion`).
+  ///
+  /// Con `merge`, un campo que se manda se pisa; por eso estos tres no
+  /// viajan: reenviar un reporte que el municipio ya movió le devolvería
+  /// el estado a "pendiente" y le borraría el número y la fecha.
+  @visibleForTesting
+  static Map<String, dynamic> datosDelVecino(Map<String, dynamic> reporte) {
+    return {
+      for (final MapEntry<String, dynamic> campo in reporte.entries)
+        if (!_camposDelMunicipio.contains(campo.key)) campo.key: campo.value,
+    };
+  }
+
+  /// Completa lo que un documento recién creado todavía no tiene.
+  ///
+  /// Como `enviarReporte` no escribe `estado` ni `numero`, el documento
+  /// nuevo no los trae hasta que el municipio los carga. Que el documento
+  /// exista ya significa "recibido" y sin número.
+  @visibleForTesting
+  static Map<String, dynamic> conLosDatosDelMunicipio(
+    Map<String, dynamic> datos,
+    String id,
+  ) {
+    return {'estado': 'recibido', 'numero': sinNumero, ...datos, 'id': id};
+  }
+
+  static const Set<String> _camposDelMunicipio = {
+    'estado',
+    'numero',
+    'fecha_resolucion',
+  };
 
   /// Los cambios de estado de un reporte, alimentados por la base.
   ///
