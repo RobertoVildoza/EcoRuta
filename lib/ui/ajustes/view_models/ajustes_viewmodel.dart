@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/preferencias/preferencias.dart';
 import '../../../data/services/notificaciones_service.dart';
+import '../../../data/services/push_service.dart';
 import '../../../data/services/tareas_service.dart';
 import '../../../domain/eventos.dart';
 
@@ -11,6 +12,7 @@ import '../../../domain/eventos.dart';
 //
 // Guarda la preferencia de avisos y, al activarla, pide el permiso: en
 // contexto (el vecino acaba de tocar el interruptor), no al abrir la app.
+// El mismo interruptor suscribe o desuscribe del topic de los push.
 // En iOS el cuadro aparece una sola vez; si lo rechaza, solo se cambia
 // desde Ajustes del teléfono.
 
@@ -18,10 +20,12 @@ class AjustesViewModel extends ChangeNotifier {
   AjustesViewModel({
     required Preferencias preferencias,
     required ServicioDeNotificaciones notificaciones,
+    required ServicioDePush push,
     required ServicioDeTareas tareas,
     BusDeEventos? bus,
   }) : _preferencias = preferencias,
        _notificaciones = notificaciones,
+       _push = push,
        _tareas = tareas,
        _bus = bus {
     _escucharElBus();
@@ -29,6 +33,7 @@ class AjustesViewModel extends ChangeNotifier {
 
   final Preferencias _preferencias;
   final ServicioDeNotificaciones _notificaciones;
+  final ServicioDePush _push;
   final ServicioDeTareas _tareas;
   final BusDeEventos? _bus;
 
@@ -146,6 +151,26 @@ class AjustesViewModel extends ChangeNotifier {
       _hayPermiso = await _notificaciones.pedirPermiso();
       _avisar();
     }
+
+    // Una sola llave para los dos avisos: el interruptor. La suscripción
+    // no espera al permiso. Suscribirse no lo necesita, y así, si el vecino
+    // lo concede después desde el teléfono, los push ya están llegando.
+    await _actualizarSuscripcion(activados);
+  }
+
+  /// Un fallo (sin red, sin Google Play Services) no revierte el
+  /// interruptor: el vecino lo dejó como quiso, y el aviso local sigue
+  /// funcionando sin esto.
+  Future<void> _actualizarSuscripcion(bool suscribir) async {
+    try {
+      if (suscribir) {
+        await _push.suscribirse(topicDeReportes);
+      } else {
+        await _push.desuscribirse(topicDeReportes);
+      }
+    } catch (error) {
+      debugPrint('[push] no se pudo actualizar la suscripción: $error');
+    }
   }
 
   /// Borra lo que la app guardó en este teléfono.
@@ -153,6 +178,10 @@ class AjustesViewModel extends ChangeNotifier {
   /// Las preferencias se borran con `allowList`: `clear()` a secas
   /// borraría también las de otros paquetes.
   Future<void> borrarDatosLocales() async {
+    // Se borra la preferencia de avisos, pero la suscripción vive en el
+    // servidor de Firebase: sin esto el teléfono seguiría recibiendo push
+    // con el interruptor en "apagado".
+    await _actualizarSuscripcion(false);
     await _preferencias.borrarTodo();
     await _tareas.cancelarTodo();
     await cargar();

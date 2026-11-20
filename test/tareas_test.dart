@@ -1,5 +1,6 @@
 import 'package:ecoruta/data/preferencias/preferencias.dart';
 import 'package:ecoruta/data/repositories/subida_de_pendientes.dart';
+import 'package:ecoruta/data/services/push_service.dart';
 import 'package:ecoruta/tarea_de_fondo.dart';
 import 'package:ecoruta/ui/ajustes/view_models/ajustes_viewmodel.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -61,6 +62,7 @@ void main() {
     final vm = AjustesViewModel(
       preferencias: preferencias,
       notificaciones: NotificacionesFalsas(),
+      push: PushSimulado(),
       tareas: TareasFalsas(),
     );
     addTearDown(vm.dispose);

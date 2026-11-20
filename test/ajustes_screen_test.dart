@@ -1,4 +1,5 @@
 import 'package:ecoruta/data/preferencias/preferencias.dart';
+import 'package:ecoruta/data/services/push_service.dart';
 import 'package:ecoruta/domain/eventos.dart';
 import 'package:ecoruta/ui/ajustes/widgets/ajustes_screen.dart';
 import 'package:ecoruta/ui/reportes/view_models/reportes_viewmodel.dart';
@@ -27,6 +28,7 @@ Future<void> _abrirAjustes(
         onBorrado: () {},
         preferencias: preferencias,
         notificaciones: NotificacionesFalsas(),
+        push: PushSimulado(),
         tareas: TareasFalsas(),
         bus: bus,
       ),

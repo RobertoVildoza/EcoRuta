@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:ecoruta/data/services/push_service.dart';
 import 'package:ecoruta/domain/eventos.dart';
 import 'package:ecoruta/domain/models/reporte.dart';
 import 'package:ecoruta/domain/politica_de_avisos.dart';
@@ -106,6 +107,7 @@ void main() {
           home: PrincipalScreen(
             repositorio: repo,
             notificaciones: notificaciones,
+            push: PushSimulado(),
             tareas: TareasFalsas(),
             conectividad: ConectividadFalsa(),
             camara: CamaraFalsa(),

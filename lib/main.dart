@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
@@ -13,6 +14,7 @@ import 'data/services/camara_service.dart';
 import 'data/services/conectividad_service.dart';
 import 'data/services/geocodificacion_service.dart';
 import 'data/services/notificaciones_service.dart';
+import 'data/services/push_service.dart';
 import 'data/services/reporte_service.dart';
 import 'data/services/reporte_service_firestore.dart';
 import 'data/services/tareas_service.dart';
@@ -92,6 +94,8 @@ Future<void> main() async {
 
   final ServicioDeNotificaciones notificaciones =
       await NotificacionesConPlugin.crear();
+  // Los push de Firebase. `PushSimulado` queda para probar sin red.
+  final ServicioDePush push = PushConFirebase(FirebaseMessaging.instance);
   final ServicioDeTareas tareas = await TareasConWorkmanager.crear(
     callbackDispatcher,
   );
@@ -119,6 +123,7 @@ Future<void> main() async {
       repositorio: repositorio,
       preferencias: preferencias,
       notificaciones: notificaciones,
+      push: push,
       tareas: tareas,
       conectividad: conectividad,
       camara: camara,
@@ -136,6 +141,7 @@ class EcoRutaApp extends StatelessWidget {
     required this.repositorio,
     required this.preferencias,
     required this.notificaciones,
+    required this.push,
     required this.tareas,
     required this.conectividad,
     required this.camara,
@@ -148,6 +154,7 @@ class EcoRutaApp extends StatelessWidget {
   final ReporteRepository repositorio;
   final Preferencias preferencias;
   final ServicioDeNotificaciones notificaciones;
+  final ServicioDePush push;
   final ServicioDeTareas tareas;
   final ServicioDeConectividad conectividad;
   final ServicioDeCamara camara;
@@ -169,6 +176,7 @@ class EcoRutaApp extends StatelessWidget {
               repositorio: repositorio,
               preferencias: preferencias,
               notificaciones: notificaciones,
+              push: push,
               tareas: tareas,
               conectividad: conectividad,
               camara: camara,
@@ -180,6 +188,7 @@ class EcoRutaApp extends StatelessWidget {
               repositorio: repositorio,
               preferencias: preferencias,
               notificaciones: notificaciones,
+              push: push,
               tareas: tareas,
               conectividad: conectividad,
               camara: camara,

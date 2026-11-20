@@ -1,5 +1,6 @@
 import 'package:ecoruta/data/preferencias/preferencias.dart';
 import 'package:ecoruta/data/services/camara_service.dart';
+import 'package:ecoruta/data/services/push_service.dart';
 import 'package:ecoruta/domain/eventos.dart';
 import 'package:ecoruta/ui/ajustes/view_models/ajustes_viewmodel.dart';
 import 'package:ecoruta/ui/nuevo_reporte/view_models/nuevo_reporte_viewmodel.dart';
@@ -227,6 +228,7 @@ void main() {
     AjustesViewModel armar(Preferencias preferencias) => AjustesViewModel(
       preferencias: preferencias,
       notificaciones: NotificacionesFalsas(),
+      push: PushSimulado(),
       tareas: TareasFalsas(),
     );
 
@@ -270,6 +272,7 @@ void main() {
         final ajustes = AjustesViewModel(
           preferencias: preferencias,
           notificaciones: NotificacionesFalsas(),
+          push: PushSimulado(),
           tareas: TareasFalsas(),
           bus: bus,
         );
@@ -303,6 +306,7 @@ void main() {
         final ajustes = AjustesViewModel(
           preferencias: preferencias,
           notificaciones: NotificacionesFalsas(),
+          push: PushSimulado(),
           tareas: TareasFalsas(),
           bus: bus,
         );
@@ -334,6 +338,7 @@ void main() {
         final ajustes = AjustesViewModel(
           preferencias: preferenciasEnMemoria(),
           notificaciones: NotificacionesFalsas(),
+          push: PushSimulado(),
           tareas: TareasFalsas(),
           bus: bus,
         );
@@ -357,6 +362,7 @@ void main() {
       final ajustes = AjustesViewModel(
         preferencias: preferenciasEnMemoria(),
         notificaciones: NotificacionesFalsas(),
+        push: PushSimulado(),
         tareas: TareasFalsas(),
         bus: bus,
       );

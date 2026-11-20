@@ -8,6 +8,7 @@ import '../../../data/services/camara_service.dart';
 import '../../../data/services/conectividad_service.dart';
 import '../../../data/services/geocodificacion_service.dart';
 import '../../../data/services/notificaciones_service.dart';
+import '../../../data/services/push_service.dart';
 import '../../../data/services/tareas_service.dart';
 import '../../../data/services/ubicacion_service.dart';
 import '../../../domain/eventos.dart';
@@ -40,6 +41,7 @@ class PrincipalScreen extends StatefulWidget {
     super.key,
     required this.repositorio,
     required this.notificaciones,
+    required this.push,
     required this.tareas,
     required this.conectividad,
     required this.camara,
@@ -51,6 +53,7 @@ class PrincipalScreen extends StatefulWidget {
 
   final ReporteRepository repositorio;
   final ServicioDeNotificaciones notificaciones;
+  final ServicioDePush push;
   final ServicioDeTareas tareas;
   final ServicioDeConectividad conectividad;
   final ServicioDeCamara camara;
@@ -203,6 +206,7 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
           onBorrado: _irAMisReportes,
           preferencias: widget.preferencias,
           notificaciones: widget.notificaciones,
+          push: widget.push,
           tareas: widget.tareas,
           bus: widget.bus,
         ),

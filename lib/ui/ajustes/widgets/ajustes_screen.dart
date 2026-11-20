@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../data/preferencias/preferencias.dart';
 import '../../../data/services/notificaciones_service.dart';
+import '../../../data/services/push_service.dart';
 import '../../../data/services/tareas_service.dart';
 import '../../../domain/eventos.dart';
 import '../../core/dialogos.dart';
@@ -24,6 +25,7 @@ class AjustesScreen extends StatefulWidget {
     required this.onBorrado,
     required this.preferencias,
     required this.notificaciones,
+    required this.push,
     required this.tareas,
     required this.bus,
   });
@@ -32,6 +34,7 @@ class AjustesScreen extends StatefulWidget {
   final VoidCallback onBorrado;
   final Preferencias preferencias;
   final ServicioDeNotificaciones notificaciones;
+  final ServicioDePush push;
   final ServicioDeTareas tareas;
   final BusDeEventos bus;
 
@@ -43,6 +46,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
   late final AjustesViewModel _ajustes = AjustesViewModel(
     preferencias: widget.preferencias,
     notificaciones: widget.notificaciones,
+    push: widget.push,
     tareas: widget.tareas,
     bus: widget.bus,
   );

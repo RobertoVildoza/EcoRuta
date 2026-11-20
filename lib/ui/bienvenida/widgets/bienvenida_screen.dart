@@ -8,6 +8,7 @@ import '../../../data/services/camara_service.dart';
 import '../../../data/services/conectividad_service.dart';
 import '../../../data/services/geocodificacion_service.dart';
 import '../../../data/services/notificaciones_service.dart';
+import '../../../data/services/push_service.dart';
 import '../../../data/services/tareas_service.dart';
 import '../../../data/services/ubicacion_service.dart';
 import '../../../domain/eventos.dart';
@@ -25,6 +26,7 @@ class BienvenidaScreen extends StatelessWidget {
     required this.repositorio,
     required this.preferencias,
     required this.notificaciones,
+    required this.push,
     required this.tareas,
     required this.conectividad,
     required this.camara,
@@ -36,6 +38,7 @@ class BienvenidaScreen extends StatelessWidget {
   final ReporteRepository repositorio;
   final Preferencias preferencias;
   final ServicioDeNotificaciones notificaciones;
+  final ServicioDePush push;
   final ServicioDeTareas tareas;
   final ServicioDeConectividad conectividad;
   final ServicioDeCamara camara;
@@ -57,6 +60,7 @@ class BienvenidaScreen extends StatelessWidget {
           repositorio: repositorio,
           preferencias: preferencias,
           notificaciones: notificaciones,
+          push: push,
           tareas: tareas,
           conectividad: conectividad,
           camara: camara,

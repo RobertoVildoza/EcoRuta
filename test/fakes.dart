@@ -10,6 +10,7 @@ import 'package:ecoruta/data/services/conectividad_service.dart';
 import 'package:ecoruta/data/services/geocodificacion_service.dart';
 import 'package:ecoruta/data/services/llamada_service.dart';
 import 'package:ecoruta/data/services/notificaciones_service.dart';
+import 'package:ecoruta/data/services/push_service.dart';
 import 'package:ecoruta/data/services/reloj.dart';
 import 'package:ecoruta/data/services/reporte_service.dart';
 import 'package:ecoruta/data/services/tareas_service.dart';
@@ -415,6 +416,18 @@ class NotificacionesFalsas implements ServicioDeNotificaciones {
 
   @override
   Future<void> cerrar() => _toques.close();
+}
+
+/// Un servicio de push que siempre falla, como sin red o sin Google Play
+/// Services.
+class PushQueFalla implements ServicioDePush {
+  @override
+  Future<void> suscribirse(String topic) async =>
+      throw Exception('sin Google Play Services');
+
+  @override
+  Future<void> desuscribirse(String topic) async =>
+      throw Exception('sin Google Play Services');
 }
 
 /// Un aviso que la app pidió mostrar.

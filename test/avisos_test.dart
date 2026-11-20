@@ -1,4 +1,5 @@
 import 'package:ecoruta/data/services/notificaciones_service.dart';
+import 'package:ecoruta/data/services/push_service.dart';
 import 'package:ecoruta/domain/models/reporte.dart';
 import 'package:ecoruta/domain/politica_de_avisos.dart';
 import 'package:ecoruta/ui/ajustes/view_models/ajustes_viewmodel.dart';
@@ -302,6 +303,7 @@ void main() {
       final vm = AjustesViewModel(
         preferencias: preferenciasEnMemoria(),
         notificaciones: avisos,
+        push: PushSimulado(),
         tareas: TareasFalsas(),
       );
       await vm.cargar();
@@ -326,6 +328,7 @@ void main() {
       final vm = AjustesViewModel(
         preferencias: preferencias,
         notificaciones: avisos,
+        push: PushSimulado(),
         tareas: TareasFalsas(),
       );
       await vm.cargar();
@@ -342,6 +345,7 @@ void main() {
       final vm = AjustesViewModel(
         preferencias: preferenciasEnMemoria(),
         notificaciones: NotificacionesFalsas(concedePermiso: false),
+        push: PushSimulado(),
         tareas: TareasFalsas(),
       );
       await vm.cargar();
@@ -363,6 +367,7 @@ void main() {
       final primeraVez = AjustesViewModel(
         preferencias: preferencias,
         notificaciones: NotificacionesFalsas(),
+        push: PushSimulado(),
         tareas: TareasFalsas(),
       );
       await primeraVez.cargar();
@@ -372,6 +377,7 @@ void main() {
       final segundaVez = AjustesViewModel(
         preferencias: preferencias,
         notificaciones: NotificacionesFalsas(),
+        push: PushSimulado(),
         tareas: TareasFalsas(),
       );
       await segundaVez.cargar();
