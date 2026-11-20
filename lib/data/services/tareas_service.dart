@@ -27,30 +27,6 @@ abstract class ServicioDeTareas {
   Future<void> cancelarTodo();
 }
 
-/// Implementación simulada: deja escrito en la consola lo que se le
-/// habría encargado al sistema.
-///
-/// Es la que usan las pruebas: cumple el mismo contrato que
-/// [TareasConWorkmanager], que es la que arma la app en main.dart.
-class TareasSimuladas implements ServicioDeTareas {
-  /// Cuántas veces se encargó el envío, para poder mirarlo.
-  int encargos = 0;
-
-  @override
-  Future<void> registrarEnvioDePendientes() async {
-    encargos++;
-    debugPrint(
-      '[tareas] encargado al sistema: subir los reportes pendientes '
-      'cuando haya red (tarea única, networkType: connected)',
-    );
-  }
-
-  @override
-  Future<void> cancelarTodo() async {
-    debugPrint('[tareas] canceladas las tareas de la app');
-  }
-}
-
 /// El nombre con que el sistema identifica a la tarea. Sin repetirse: el
 /// `uniqueName` evita que haya dos iguales en la cola.
 const String _nombreUnico = 'ecoruta.marca-en-segundo-plano';

@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
-import '../preferencias/preferencias.dart';
-
 // NOTIFICACIONES
 //
 // Una notificación es un aviso que aparece FUERA de la app, aunque esté
@@ -54,77 +52,6 @@ abstract class ServicioDeNotificaciones {
 
   /// Cierra el Stream de toques.
   Future<void> cerrar();
-}
-
-/// Implementación simulada: escribe el aviso en la consola.
-///
-/// Es la que usan las pruebas y las pantallas que no necesitan avisos
-/// de verdad: cumple el mismo contrato que [NotificacionesConPlugin]
-/// —el mismo id, el mismo payload—, sin tocar el sistema. La que arma la
-/// app es la del plugin, en main.dart.
-class NotificacionesSimuladas implements ServicioDeNotificaciones {
-  NotificacionesSimuladas({Preferencias? preferencias})
-    : _preferencias = preferencias;
-
-  /// Dónde recordar el permiso entre un arranque y el siguiente.
-  ///
-  /// El sistema operativo recuerda lo que el vecino contestó, así que la
-  /// simulada tiene que imitarlo. Sin esto, al reabrir la app el permiso
-  /// volvía a cero mientras la preferencia seguía encendida, y Ajustes
-  /// mostraba el interruptor en verde con un cartel diciendo que los
-  /// avisos estaban bloqueados.
-  ///
-  /// Es opcional: cuando no viene, el permiso vive solo en memoria, que
-  /// es lo que necesitan las pruebas.
-  final Preferencias? _preferencias;
-
-  final StreamController<String> _toques = StreamController<String>.broadcast();
-
-  bool _permiso = false;
-
-  /// Lo que se fue mostrando, para poder mirarlo mientras se prueba.
-  final List<String> mostrados = [];
-
-  @override
-  Future<bool> pedirPermiso() async {
-    _permiso = true;
-    await _preferencias?.guardarPermisoDeAvisos(true);
-    debugPrint('[avisos] permiso concedido');
-    return true;
-  }
-
-  @override
-  Future<bool> hayPermiso() async =>
-      await _preferencias?.permisoDeAvisos() ?? _permiso;
-
-  @override
-  Future<void> mostrar({
-    required int id,
-    required String titulo,
-    required String cuerpo,
-    String? payload,
-  }) async {
-    // Por `hayPermiso` y no por `_permiso` a secas: así la respuesta
-    // sale siempre del mismo lado, y no se pierde un aviso solo porque
-    // el permiso se concedió en un arranque anterior.
-    if (!await hayPermiso()) {
-      debugPrint('[avisos] sin permiso: no se muestra "$titulo"');
-      return;
-    }
-    mostrados.add(titulo);
-    debugPrint('[avisos] ($id) $titulo — $cuerpo  [payload: $payload]');
-  }
-
-  @override
-  Future<void> cancelar(int id) async {
-    debugPrint('[avisos] cancelado el $id');
-  }
-
-  @override
-  Stream<String> get toques => _toques.stream;
-
-  @override
-  Future<void> cerrar() => _toques.close();
 }
 
 /// Implementación real, con `flutter_local_notifications`. Solo Android:

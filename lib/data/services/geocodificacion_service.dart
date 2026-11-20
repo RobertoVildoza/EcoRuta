@@ -120,21 +120,3 @@ class GeocodificacionConNominatim implements ServicioDeGeocodificacion {
     );
   }
 }
-
-/// Implementación simulada: siempre encuentra la misma calle.
-///
-/// Sirve para la web o una computadora sin red.
-class GeocodificacionSimulada implements ServicioDeGeocodificacion {
-  const GeocodificacionSimulada();
-
-  static const String direccionSimulada = 'Av. San Martín 1200';
-
-  @override
-  Future<ResultadoDeGeocodificacion> direccionDe({
-    required double latitud,
-    required double longitud,
-  }) async {
-    debugPrint('[geocodificacion] simulada: $direccionSimulada');
-    return const DireccionEncontrada(direccionSimulada);
-  }
-}
