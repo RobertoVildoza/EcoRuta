@@ -11,8 +11,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 // arriba de la pantalla, según lo que configuró el vecino.
 //
 // Esto es un aviso LOCAL: la app ya sabe qué pasó y cuándo avisar, así
-// que no hace falta ningún servidor. Un aviso push —"apareció un corte
-// cerca tuyo"— sí lo necesitaría, y el municipio todavía no lo tiene.
+// que no hace falta ningún servidor. Los push, que los manda el municipio,
+// están en push_service.dart; con la app abierta se muestran por acá.
 //
 // El ViewModel depende de esta clase abstracta y no del plugin. Gracias
 // a eso se puede verificar sin un teléfono que la app avisa en los

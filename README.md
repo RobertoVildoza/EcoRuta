@@ -639,10 +639,8 @@ vecino lo toca en vez de la de inicio.
 
 **Los avisos son reales**: `NotificacionesConPlugin` usa
 `flutter_local_notifications` (fijada en la 22.3.1, ver la sección 1) y
-muestra la notificación en la bandeja del sistema. `NotificacionesSimuladas`
-sigue existiendo y es la que usan las pruebas: escribe el aviso en la
-consola en lugar de mostrarlo. Las dos cumplen el mismo contrato, y la
-que arma la app es la real, en `main.dart`.
+muestra la notificación en la bandeja del sistema. La arma `main.dart`;
+las pruebas usan un doble en `test/fakes.dart` que cumple el mismo contrato.
 
 Dos cosas del plugin que conviene no olvidar. El canal ("Estado de tus
 reportes") fija su sonido e importancia **al crearse**: cambiarlos
@@ -652,18 +650,12 @@ otro id de canal. Y al arrancar, antes de `runApp`, se le pregunta a
 toma su payload: con la app cerrada, el callback de `initialize` llega
 tarde, y por eso tocar un aviso en frío abre igual el detalle correcto.
 
-Un detalle que solo aparece con el servicio simulado: el permiso del
-sistema **también tiene que sobrevivir a cerrar la app**, porque es lo
-que hace el sistema operativo de verdad. La primera versión lo guardaba
-en una variable en memoria, así que al reabrir la app volvía a cero
-mientras la preferencia del vecino seguía encendida, y Ajustes mostraba
-el interruptor en verde con un cartel que decía que los avisos estaban
-bloqueados. Ahora lo guarda en una clave propia, `avisos_permiso`,
-separada de `avisos_activados`: la primera es lo que concedió el
-sistema y la segunda lo que quiere el vecino, que son dos cosas
-distintas y por eso son dos claves. La clave nueva entra en la lista
-que borra "Restablecer la app", porque una app recién instalada no
-tiene ningún permiso dado.
+El permiso del sistema lo guarda el sistema operativo, no la app: no hay
+ninguna clave propia para copiarlo. Por eso `hayPermiso()` le pregunta al
+sistema cada vez, y Ajustes lo vuelve a leer al cargar. Lo que la app sí
+guarda es lo que quiere el vecino (`avisos_activados`); las dos cosas
+pueden diferir, y esa diferencia es la que muestra el cartel de avisos
+bloqueados.
 
 ### 3.14 Segundo plano
 
@@ -693,7 +685,6 @@ corrió, y Ajustes la muestra como "Última tarea en segundo plano".
 Si algún reporte no sube, la tarea devuelve `false` y el reintento lo
 hace el sistema: adentro no hay esperas ni reintentos propios, a
 diferencia de la app, donde no hay nadie que reintente por nosotros.
-`TareasSimuladas` queda para las pruebas.
 
 Dos cosas a tener en cuenta. El `callbackDispatcher` (en
 `lib/tarea_de_fondo.dart`) tiene que ser de **nivel superior** y estar anotado con `@pragma('vm:entry-point')`: el
@@ -927,7 +918,7 @@ y esta sección cuenta cómo está armado.
 **Una clase abstracta, dos implementaciones.** `ReporteService` ya era
 la frontera: el repositorio lo recibe por constructor y no sabe qué hay
 del otro lado. La 6.0 lo deja como clase abstracta con
-`ReporteServiceSimulado` (datos fijos y demoras, para las pruebas) y
+`ReporteServiceSimulado` (datos fijos y demoras, para correr sin backend) y
 `ReporteServiceFirestore` (el real). Cambiar de uno a otro no tocó el
 repositorio ni ningún ViewModel por tres motivos. El repositorio importa
 solo `reporte_service.dart`, nunca una implementación. Los dos servicios

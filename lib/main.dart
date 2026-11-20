@@ -39,8 +39,8 @@ import 'ui/principal/widgets/principal_screen.dart';
 // Los ViewModels se crean en PrincipalScreen, que es la pantalla que los
 // usa y la que los descarta cuando se cierra.
 //
-// Si mañana los avisos pasan a ser los de verdad, o los reportes salen
-// de otra API, se cambia una línea de acá y ninguna pantalla se entera.
+// Si los reportes salen de otra API, se cambia una línea de acá y
+// ninguna pantalla se entera.
 
 Future<void> main() async {
   // Los plugins hablan con la plataforma por un canal que se prepara con
@@ -80,7 +80,7 @@ Future<void> main() async {
 
   // Los reportes viven en Firestore. El simulado (`ReporteServiceSimulado`,
   // con su `probabilidadDeFallo` para ver el estado de error) queda para
-  // probar sin red: cambiar esta línea alcanza.
+  // correr la app sin backend: cambiar esta línea alcanza.
   final ReporteService service = ReporteServiceFirestore();
 
   // La conectividad se crea antes que el repositorio: este la consulta

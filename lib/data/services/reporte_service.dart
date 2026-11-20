@@ -7,8 +7,8 @@ import 'dart:math';
 // · No guarda nada entre llamadas: no tiene estado.
 //
 // El repositorio depende de esta clase abstracta y no de quién la
-// implemente: [ReporteServiceSimulado] (datos de demostración, para las
-// pruebas) o `ReporteServiceFirestore` (el real).
+// implemente: [ReporteServiceSimulado] (datos de demostración, para correr
+// la app sin backend) o `ReporteServiceFirestore` (el real).
 
 abstract class ReporteService {
   Future<List<Map<String, dynamic>>> obtenerReportes();
@@ -33,7 +33,8 @@ abstract class ReporteService {
   Stream<String> seguirReporte(String id);
 }
 
-/// La implementación de demostración: datos fijos y demoras simuladas.
+/// La implementación de demostración: datos fijos y demoras simuladas, para
+/// correr la app sin backend.
 class ReporteServiceSimulado implements ReporteService {
   ReporteServiceSimulado({this.probabilidadDeFallo = 0.0});
 
