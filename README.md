@@ -38,7 +38,7 @@ seguimiento de cada uno llega en vivo desde ahí, y un reporte cargado sin
 red queda de verdad pendiente de envío. La tarea en segundo plano ya no
 solo deja una marca: sube los pendientes con la app cerrada (3.14).
 
-56 archivos en `lib/`, 30 de pruebas, 285 pruebas en verde.
+58 archivos en `lib/`, 32 de pruebas, 297 pruebas en verde.
 
 ---
 
@@ -46,7 +46,7 @@ solo deja una marca: sube los pendientes con la app cerrada (3.14).
 
 El repositorio se entrega completo, listo para correr: `lib/`, `test/`,
 `assets/`, `pubspec.yaml` y `pubspec.lock`, `analysis_options.yaml`,
-`firebase.json`, y las carpetas de plataforma **`android/`** y **`web/`**,
+`firebase.json`, `firestore.rules`, y las carpetas de plataforma **`android/`** y **`web/`**,
 con los permisos, el Gradle y la configuración de Firebase ya puestos (ver
 más abajo). También son parte de la entrega, no un detalle:
 `CONVENCIONES.md`, **`CLAUDE.md`** (la entrada para quien trabaje con
@@ -189,6 +189,7 @@ lib/
 ├── domain/                       Dart puro, sin Flutter
 │   ├── models/
 │   │   ├── reporte.dart              + aFila / desdeFila (SQLite)
+│   │   ├── mensaje_de_push.dart      un push reducido a lo que la app necesita
 │   │   ├── punto.dart                latitud/longitud + aFila/desdeFila
 │   │   ├── borrador.dart             lo escrito y no enviado
 │   │   └── metricas.dart             cálculo de las métricas
@@ -205,8 +206,9 @@ lib/
 │   │   ├── reporte_service.dart      abstracta + simulado; datos crudos; Stream de estados
 │   │   ├── reporte_service_firestore.dart  el real: las colecciones de Firestore
 │   │   ├── llamada_service.dart      abre el discador del teléfono
-│   │   ├── notificaciones_service.dart  abstracta + flutter_local_notifications + simulada
-│   │   ├── tareas_service.dart       abstracta + workmanager + simulada
+│   │   ├── notificaciones_service.dart  abstracta + flutter_local_notifications
+│   │   ├── push_service.dart         abstracta + firebase_messaging + simulada
+│   │   ├── tareas_service.dart       abstracta + workmanager
 │   │   ├── conectividad_service.dart abstracta + connectivity_plus
 │   │   ├── ubicacion_service.dart    abstracta + geolocator + simulada
 │   │   ├── camara_service.dart       abstracta + image_picker + simulada
@@ -900,10 +902,10 @@ Los tamaños, medidos sobre los APK de `build/app/outputs/flutter-apk/`:
 
 | APK | Tamaño |
 |---|---|
-| Universal (`flutter build apk`) | 58,9 MB |
-| `armeabi-v7a` | 19,3 MB |
-| `arm64-v8a` | 21,4 MB |
-| `x86_64` | 22,8 MB |
+| Universal (`flutter build apk`) | 59,0 MB |
+| `armeabi-v7a` | 19,4 MB |
+| `arm64-v8a` | 21,5 MB |
+| `x86_64` | 22,9 MB |
 
 El universal es casi tres veces más grande porque lleva las bibliotecas
 nativas de las tres arquitecturas, y cada teléfono usa solo una. Con
@@ -1081,6 +1083,48 @@ que construirle sus propias piezas (Firebase, la base, el DAO y el
 servicio), y ese alguien es ese archivo. Es el único lugar, además de
 `main.dart`, donde se arman cosas.
 
+### 3.21 Push
+
+Un aviso **push** lo manda un servidor y llega aunque la app no haya
+visto nada; el aviso local de 3.13, en cambio, lo decide la app cuando
+nota que un reporte cambió. Los dos conviven.
+
+- **Suscripción.** Se usa `firebase_messaging`. El interruptor de avisos
+  de Ajustes es la única llave: al encenderlo la app se suscribe al topic
+  `reportes` y al apagarlo se desuscribe (`aplicarAvisosAlPush`). Un topic
+  es un buzón compartido: el municipio escribe una vez y le llega a todos
+  los teléfonos suscriptos, así que la app no guarda ninguna lista. La
+  suscripción no espera al permiso del sistema y un fallo (sin red, sin
+  Google Play Services) no apaga el interruptor.
+- **Reconciliación al arrancar.** La suscripción vive en el servidor de
+  Firebase y la preferencia en el teléfono, y pueden quedar distintas: el
+  vecino que activó los avisos antes de que existiera el push, o un pedido
+  que falló sin red. `reconciliarPush` vuelve a aplicar la preferencia en
+  cada arranque. "Restablecer la app" también desuscribe.
+- **Quién lo muestra.** Los mensajes son de tipo *notification*. Con la
+  app en segundo plano o cerrada los muestra **el sistema**, sin código
+  nuestro. Con la app abierta no los muestra nadie, y entonces los muestra
+  **nuestro servicio de notificaciones** (`PrincipalScreen` escucha
+  `recibidos`).
+- **El toque.** El mensaje trae en sus datos el campo `reporteId`. Tocarlo
+  abre ese reporte por el mismo camino que los avisos locales: el payload
+  `reporte:<id>` y `PoliticaDeAvisos`. Si no trae `reporteId`, solo abre
+  la app. Con la app cerrada, el mensaje que la arrancó se entrega recién
+  cuando alguien empieza a escuchar `abiertos`.
+- **Canal por defecto.** El `AndroidManifest.xml` declara el meta-data
+  `com.google.firebase.messaging.default_notification_channel_id` apuntando
+  a `estado_reportes`, el canal que ya crean los avisos locales. Sin eso,
+  el sistema muestra los push en un canal genérico de Firebase.
+- **Qué se probó.** En un teléfono, con mensajes mandados desde la consola
+  de Firebase al topic `reportes`, en los cuatro estados: primer plano,
+  segundo plano, toque con la app atrás y toque con la app cerrada. Las
+  pruebas automáticas (`push_test.dart`, `push_mensajes_test.dart`) cubren
+  lo que se puede sin red, con `PushSimulado`.
+- **Limitación conocida.** Un push y un aviso local del mismo cambio usan
+  ids de notificación distintos (el del push sale del id del reporte y el
+  local, del número que asigna el municipio), así que con la app abierta
+  podrían aparecer los dos.
+
 ---
 
 ## 4. Cobertura de los apuntes
@@ -1158,11 +1202,13 @@ test/geocodificacion_test.dart          Nominatim y la calle en el formulario
 test/reportes_screen_test.dart          la lista, ya con pantalla
 test/detalle_screen_test.dart           el detalle sigue al ViewModel
 test/nuevo_reporte_screen_test.dart     el diálogo de privacidad del formulario
+test/push_test.dart                     la suscripción al topic y el interruptor
+test/push_mensajes_test.dart            reconciliar, mostrar y enrutar el toque
 test/ajustes_screen_test.dart           la marca de la tarea en Ajustes
 test/aviso_abre_detalle_test.dart       tocar un aviso abre el detalle
 ```
 
-**285 pruebas en 30 archivos**, todas en verde.
+**297 pruebas en 32 archivos**, todas en verde.
 
 Casi todas corren **sin red, sin emulador, sin esperas reales y sin
 levantar pantalla**, y eso no es casualidad: cada pieza recibe sus
@@ -1212,6 +1258,13 @@ con sus plugins de verdad.
 Lo que tachó la 6.0: **el backend**, que era el punto 1 de la lista
 anterior, y con él **la tarea de fondo que no subía nada**, que dependía
 de él. Los reportes viven en Firestore y la tarea sube los pendientes.
+
+Lo que tachó el push: **los avisos push** están implementados y probados
+en un teléfono (ver 3.21). Hoy se disparan a mano desde la consola de
+Firebase. Lo que falta es la **automatización**: que el aviso salga solo
+cuando el municipio cambia el estado de un reporte. Eso necesita Cloud
+Functions, que exige el plan pago de Firebase, y por eso queda afuera
+del MVP.
 
 Lo que queda, ordenado por lo que más pesa:
 
