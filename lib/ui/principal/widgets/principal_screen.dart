@@ -12,6 +12,7 @@ import '../../../data/services/push_service.dart';
 import '../../../data/services/tareas_service.dart';
 import '../../../data/services/ubicacion_service.dart';
 import '../../../domain/eventos.dart';
+import '../../../domain/models/mensaje_de_push.dart';
 import '../../../domain/models/reporte.dart';
 import '../../../domain/politica_de_avisos.dart';
 import '../../ajustes/widgets/ajustes_screen.dart';
@@ -100,6 +101,11 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
   /// Para poder dejar de escuchar los toques de las notificaciones.
   StreamSubscription<String>? _toques;
 
+  /// Lo mismo para los push: los que llegan con la app abierta y los que
+  /// el vecino tocó.
+  StreamSubscription<MensajeDePush>? _pushRecibidos;
+  StreamSubscription<MensajeDePush>? _pushAbiertos;
+
   @override
   void initState() {
     super.initState();
@@ -114,6 +120,14 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
       _alTocarUnAviso,
       onError: (Object _) {},
     );
+    _pushRecibidos = widget.push.recibidos.listen(
+      _alRecibirUnPush,
+      onError: (Object _) {},
+    );
+    _pushAbiertos = widget.push.abiertos.listen(
+      _alTocarUnPush,
+      onError: (Object _) {},
+    );
 
     unawaited(_mapaViewModel.cargar());
     unawaited(_reportesViewModel.cargar());
@@ -125,6 +139,8 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
     // Todo lo que se abrió, se cierra.
     _cicloDeVida.dispose();
     _toques?.cancel();
+    _pushRecibidos?.cancel();
+    _pushAbiertos?.cancel();
     _mapaViewModel.dispose();
     _reportesViewModel.dispose();
     _conectividadViewModel.dispose();
@@ -140,8 +156,36 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
   void _alTocarUnAviso(String payload) {
     final String? id = const PoliticaDeAvisos().idDePayload(payload);
     if (id == null) return;
+    _irAlReporte(id);
+  }
+
+  /// El vecino tocó un push. Si trae reporte, se abre; si no, la app ya
+  /// está abierta y no hay nada más que hacer.
+  void _alTocarUnPush(MensajeDePush mensaje) {
+    final String? id = mensaje.idDeReporte;
+    if (id == null || id.isEmpty) return;
+    _irAlReporte(id);
+  }
+
+  void _irAlReporte(String id) {
     _irAMisReportes();
     unawaited(_abrirReporte(id));
+  }
+
+  /// Con la app abierta el sistema no muestra los push: se muestran con
+  /// el mismo servicio y el mismo canal que los avisos locales.
+  void _alRecibirUnPush(MensajeDePush mensaje) {
+    const PoliticaDeAvisos politica = PoliticaDeAvisos();
+    unawaited(
+      widget.notificaciones
+          .mostrar(
+            id: politica.idDeAvisoDePush(mensaje),
+            titulo: mensaje.titulo ?? 'EcoRuta',
+            cuerpo: mensaje.cuerpo ?? '',
+            payload: politica.payloadDePush(mensaje),
+          )
+          .catchError((Object _) {}),
+    );
   }
 
   Future<void> _abrirReporte(String id) async {

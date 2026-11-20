@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -96,6 +98,9 @@ Future<void> main() async {
       await NotificacionesConPlugin.crear();
   // Los push de Firebase. `PushSimulado` queda para probar sin red.
   final ServicioDePush push = PushConFirebase(FirebaseMessaging.instance);
+  // Sin await: el arranque no espera a la red. Si falla, se reintenta en
+  // el próximo arranque.
+  unawaited(reconciliarPush(preferencias, push));
   final ServicioDeTareas tareas = await TareasConWorkmanager.crear(
     callbackDispatcher,
   );

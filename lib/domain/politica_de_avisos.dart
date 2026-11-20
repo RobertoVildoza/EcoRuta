@@ -1,3 +1,4 @@
+import 'models/mensaje_de_push.dart';
 import 'models/reporte.dart';
 
 // LA POLÍTICA DE AVISOS: qué merece interrumpir al vecino.
@@ -69,7 +70,26 @@ class PoliticaDeAvisos {
   static const int _bitAlto = 0x40000000;
 
   /// Lo que viaja con el aviso y vuelve cuando el vecino lo toca.
-  String payloadPara(Reporte reporte) => '$_prefijoDePayload${reporte.id}';
+  String payloadPara(Reporte reporte) => payloadParaId(reporte.id);
+
+  String payloadParaId(String idDeReporte) => '$_prefijoDePayload$idDeReporte';
+
+  /// El payload de un aviso que vino de un push: el mismo formato que el
+  /// de los avisos locales, así el toque se enruta igual. `null` si el
+  /// mensaje no trae reporte.
+  String? payloadDePush(MensajeDePush mensaje) {
+    final String? id = mensaje.idDeReporte;
+    if (id == null || id.isEmpty) return null;
+    return payloadParaId(id);
+  }
+
+  /// El id del aviso de un push: estable por reporte, como [idDeAviso].
+  /// Los que no traen reporte comparten uno, para no apilarse.
+  int idDeAvisoDePush(MensajeDePush mensaje) {
+    final String? id = mensaje.idDeReporte;
+    if (id == null || id.isEmpty) return _bitAlto;
+    return _idDerivadoDe(id);
+  }
 
   static const String _prefijoDePayload = 'reporte:';
 

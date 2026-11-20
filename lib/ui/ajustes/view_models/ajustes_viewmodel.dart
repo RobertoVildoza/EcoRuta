@@ -160,18 +160,10 @@ class AjustesViewModel extends ChangeNotifier {
 
   /// Un fallo (sin red, sin Google Play Services) no revierte el
   /// interruptor: el vecino lo dejó como quiso, y el aviso local sigue
-  /// funcionando sin esto.
-  Future<void> _actualizarSuscripcion(bool suscribir) async {
-    try {
-      if (suscribir) {
-        await _push.suscribirse(topicDeReportes);
-      } else {
-        await _push.desuscribirse(topicDeReportes);
-      }
-    } catch (error) {
-      debugPrint('[push] no se pudo actualizar la suscripción: $error');
-    }
-  }
+  /// funcionando sin esto. Se reintenta al próximo arranque
+  /// (`reconciliarPush`).
+  Future<void> _actualizarSuscripcion(bool suscribir) =>
+      aplicarAvisosAlPush(_push, suscribir);
 
   /// Borra lo que la app guardó en este teléfono.
   ///

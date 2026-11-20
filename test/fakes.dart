@@ -15,6 +15,7 @@ import 'package:ecoruta/data/services/reloj.dart';
 import 'package:ecoruta/data/services/reporte_service.dart';
 import 'package:ecoruta/data/services/tareas_service.dart';
 import 'package:ecoruta/data/services/ubicacion_service.dart';
+import 'package:ecoruta/domain/models/mensaje_de_push.dart';
 import 'package:ecoruta/domain/models/punto.dart';
 import 'package:ecoruta/domain/models/reporte.dart';
 import 'package:ecoruta/plataforma/capacidades.dart';
@@ -428,6 +429,12 @@ class PushQueFalla implements ServicioDePush {
   @override
   Future<void> desuscribirse(String topic) async =>
       throw Exception('sin Google Play Services');
+
+  @override
+  Stream<MensajeDePush> get recibidos => const Stream.empty();
+
+  @override
+  Stream<MensajeDePush> get abiertos => const Stream.empty();
 }
 
 /// Un aviso que la app pidió mostrar.
