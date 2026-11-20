@@ -906,10 +906,10 @@ Los tamaños, medidos sobre los APK de `build/app/outputs/flutter-apk/`:
 
 | APK | Tamaño |
 |---|---|
-| Universal (`flutter build apk`) | 57,7 MB |
-| `armeabi-v7a` | 18,3 MB |
-| `arm64-v8a` | 20,4 MB |
-| `x86_64` | 21,9 MB |
+| Universal (`flutter build apk`) | 58,9 MB |
+| `armeabi-v7a` | 19,3 MB |
+| `arm64-v8a` | 21,4 MB |
+| `x86_64` | 22,8 MB |
 
 El universal es casi tres veces más grande porque lleva las bibliotecas
 nativas de las tres arquitecturas, y cada teléfono usa solo una. Con

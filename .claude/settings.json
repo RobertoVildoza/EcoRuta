@@ -1,3 +1,16 @@
 {
-  "includeCoAuthoredBy": false
+  "includeCoAuthoredBy": false,
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "dart .claude/hooks/formatear_dart.dart"
+          }
+        ]
+      }
+    ]
+  }
 }
