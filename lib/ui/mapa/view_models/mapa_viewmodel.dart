@@ -131,6 +131,10 @@ class MapaViewModel extends ChangeNotifier {
   /// escrita a mano no se puede convertir en coordenada sin un servicio
   /// de geocodificación que todavía no tenemos, y dejar el reporte
   /// afuera del mapa sería peor.
+  ///
+  /// El punto no sale del repositorio, y es a propósito: así el vecino ve
+  /// su reporte sin esperar al refresco. El siguiente `cargar()` lo
+  /// reemplaza por lo que traiga Firestore.
   void _agregarPuntoDelVecino(Reporte reporte) {
     _puntos = [
       ..._puntos,

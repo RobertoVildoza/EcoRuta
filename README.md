@@ -38,7 +38,7 @@ seguimiento de cada uno llega en vivo desde ahí, y un reporte cargado sin
 red queda de verdad pendiente de envío. La tarea en segundo plano ya no
 solo deja una marca: sube los pendientes con la app cerrada (3.14).
 
-56 archivos en `lib/`, 30 de pruebas, 284 pruebas en verde.
+56 archivos en `lib/`, 30 de pruebas, 285 pruebas en verde.
 
 ---
 
@@ -1168,7 +1168,7 @@ test/ajustes_screen_test.dart           la marca de la tarea en Ajustes
 test/aviso_abre_detalle_test.dart       tocar un aviso abre el detalle
 ```
 
-**284 pruebas en 30 archivos**, todas en verde.
+**285 pruebas en 30 archivos**, todas en verde.
 
 Casi todas corren **sin red, sin emulador, sin esperas reales y sin
 levantar pantalla**, y eso no es casualidad: cada pieza recibe sus
@@ -1382,18 +1382,19 @@ comportamiento sea el correcto, solo que no cambió. Las tres últimas
 aparecieron usando la app en el teléfono, y las tres tienen ahora una
 prueba que las fija.
 
-### De cinco a dieciocho
+### De cinco a diecinueve
 
-La lista siguió creciendo: a las cinco de arriba se sumaron trece, y son
-dieciocho (los dos errores de la bienvenida son de la 2.0 y no entran en
-la cuenta). De los trece, ocho son anteriores a la 6.0 y cinco
-aparecieron con el backend. Los textos y comentarios viejos que se
+La lista siguió creciendo: a las cinco de arriba se sumaron catorce, y son
+diecinueve (los dos errores de la bienvenida son de la 2.0 y no entran en
+la cuenta). De los catorce, ocho son anteriores a la 6.0, cinco
+aparecieron con el backend y uno salió de una revisión hecha con un
+subagente, después de la 6.0 (el quinto caso de estado duplicado, abajo). Los textos y comentarios viejos que se
 corrigieron en la 6.0 no están numerados: son más livianos y sumarlos
 inflaría la lista. Se mencionan abajo como ejemplos. El número
 importa menos que lo que muestra, porque los hallazgos **se repiten en
 tres formas**, y contar esas formas sirve más que contar hallazgos.
 
-**Estado duplicado, cuatro veces.** Un mismo dato vivía en dos lugares y
+**Estado duplicado, cinco veces.** Un mismo dato vivía en dos lugares y
 uno de los dos quedaba viejo:
 
 - **El permiso de avisos** estaba en una variable en memoria mientras la
@@ -1414,13 +1415,43 @@ uno de los dos quedaba viejo:
   una copia del estado con que se había abierto, y seguía diciendo
   "pendiente" aunque el municipio ya lo hubiera movido. Ahora observa al
   ViewModel y muestra siempre la versión actual.
+- **La fecha de resolución en el ViewModel.** Al pasar un reporte a
+  resuelto con la app abierta, el repositorio guardaba `estado` y la fecha
+  de resolución, pero `_alCambiarEstado` copiaba solo el estado. La lista
+  del ViewModel quedaba sin fecha hasta la próxima carga: las métricas no
+  contaban ese reporte en el tiempo promedio de resolución y el detalle
+  mostraba la zona en vez de "resuelto en N días". Es el caso del detalle
+  congelado, una capa más abajo. Ahora el ViewModel le pide la fecha al
+  repositorio, que es quien la pone, y no la calcula con su reloj: eso
+  habría sido una tercera copia. Tiene una prueba que se vio fallar con
+  el arreglo revertido.
 
-Tres de los cuatro se arreglaron igual: **dejando una sola copia**. El de
-Ajustes es la excepción, y conviene decirlo: ahí las dos copias siguen
-existiendo, y lo que se hizo fue mantenerlas al día con un evento en el
-bus. Funciona y tiene prueba, pero es el arreglo más frágil de los
-cuatro: una tercera pantalla que cambie esas preferencias sin publicar el
-evento vuelve a dejar una copia vieja.
+Tres de los cinco se arreglaron igual: **dejando una sola copia**. Los
+otros dos son la excepción, y conviene decirlo. En el de Ajustes las dos
+copias siguen existiendo, y lo que se hizo fue mantenerlas al día con un
+evento en el bus. Funciona y tiene prueba, pero es el arreglo más frágil:
+una tercera pantalla que cambie esas preferencias sin publicar el evento
+vuelve a dejar una copia vieja. En el de la fecha pasa algo parecido: la
+lista del ViewModel sigue siendo una copia, y se pone al día cuando llega
+el cambio de estado. Un cambio que no pase por `seguirEstado` la deja
+vieja hasta la próxima carga.
+
+**Dos copias que quedan, a propósito.** Estos dos casos los marcó la
+revisión y no se tocaron:
+
+- **El punto que se agrega a mano al mapa** al crear un reporte
+  (`_agregarPuntoDelVecino`) no sale del repositorio, y es deliberado: así
+  el vecino ve su reporte sin esperar al refresco. El próximo `cargar()`
+  lo reemplaza por lo que traiga Firestore.
+- **Limitación conocida: la caché puede decir "pendiente" de más.** La
+  tarea de fondo corre en otro isolate y escribe en la base; la caché en
+  memoria del repositorio no se entera hasta el próximo `refrescar()`. Si
+  la tarea ya subió el reporte, la app puede seguir mostrando
+  "pendiente" hasta que el vecino actualice o vuelva a la app. Es benigno:
+  el envío es idempotente (el id del reporte es el del documento y se
+  escribe con `merge`), así que un reenvío no duplica nada. No se
+  confirmó si WorkManager corre la tarea con la app abierta; si no lo
+  hace, el caso no se da.
 
 **"Ninguna prueba abría esa pantalla", dos veces:**
 
@@ -1466,10 +1497,13 @@ entrega y `CONVENCIONES.md` (una cuenta de pruebas vieja, "todavía no la
 usa nadie", "el único archivo que arma la app"). Un texto equivocado no
 rompe ninguna prueba: lo salva releerlo.
 
-Ningún hallazgo está contado en dos formas. Hay dos cercanos que conviene
-no confundir: el permiso de avisos (estado duplicado) y el interruptor de
-avisos (decía una cosa y hacía otra) tocan el mismo tema, pero son dos
-errores distintos, con dos arreglos distintos. Y el modo avión podría
+Ningún hallazgo está contado en dos formas. Hay dos pares cercanos que
+conviene no confundir: el permiso de avisos (estado duplicado) y el
+interruptor de avisos (decía una cosa y hacía otra) tocan el mismo tema,
+pero son dos errores distintos, con dos arreglos distintos. Lo mismo la
+fecha de resolución: el comentario que decía "una sola vez" era del
+repositorio y de la forma "decía una cosa y hacía otra"; la fecha que el
+ViewModel no copiaba es del ViewModel y es estado duplicado. Y el modo avión podría
 leerse como "decía una cosa y hacía otra" (la franja decía "sin
 conexión" y el estado seguía cambiando); lo dejé entre los otros porque
 la causa era un servicio simulado, no un texto viejo.
@@ -1532,7 +1566,8 @@ coordenada que no se veía. Los demás:
 
 **Cómo se encontró cada uno.** Los de la primera lista, y la mayoría de
 los nuevos, aparecieron **usando la app en el teléfono**. Cinco salieron
-de **leer el código**, no de usarla:
+de **leer el código**, no de usarla, y uno más salió de una revisión
+automática (el último punto):
 
 - El `errorBuilder` que faltaba en la vista previa de la foto del
   formulario: `prepararFoto` devuelve los bytes sin tocar cuando no los
@@ -1543,6 +1578,15 @@ de **leer el código**, no de usarla:
 - **La fecha de resolución y los `return` silenciosos**, que salieron
   mientras se investigaba por qué habían dejado de llegar los avisos.
   Investigar una sola falla destapó otras dos al lado.
+- **La fecha de resolución que el ViewModel no copiaba**, y es el único
+  que no encontró una persona. Lo encontró el subagente
+  `buscador-de-estado-duplicado` (`.claude/agents/`), que está escrito a
+  partir de los cuatro casos anteriores de estado duplicado: recorrió
+  `lib/` buscando datos en dos lugares y encontró un quinto. Es una forma
+  distinta de buscar: ni usar la app ni leer con una pregunta abierta,
+  sino leer con un patrón ya conocido. También marcó el punto del mapa
+  y la caché contra la tarea de fondo, que quedaron como están (ver
+  arriba).
 
 Lo aclaramos porque las dos formas de buscar encuentran cosas distintas,
 y mezclarlas haría parecer que usar la app alcanza.

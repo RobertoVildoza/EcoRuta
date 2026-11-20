@@ -231,8 +231,21 @@ class RepositorioFalso implements ReporteRepository {
 
   void _guardar(String id, EstadoReporte estado) {
     final int i = _reportes.indexWhere((reporte) => reporte.id == id);
-    if (i != -1) _reportes[i] = _reportes[i].copiarCon(estado: estado);
+    if (i == -1) return;
+    // Como el repositorio real: al pasar a resuelto deja la fecha, una sola
+    // vez, antes de que el estado llegue a quien lo sigue.
+    _reportes[i] = _reportes[i].copiarCon(
+      estado: estado,
+      fechaResolucion:
+          estado == EstadoReporte.resuelto &&
+              _reportes[i].fechaResolucion == null
+          ? fechaAlResolver
+          : null,
+    );
   }
+
+  /// La fecha que este repositorio pone al pasar un reporte a resuelto.
+  final DateTime fechaAlResolver = DateTime(2026, 10, 11);
 
   @override
   Future<void> borrarTodos() async {

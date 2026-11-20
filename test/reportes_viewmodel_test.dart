@@ -94,6 +94,24 @@ void main() {
     expect(vm.estaDestacado(reporte), isFalse);
   });
 
+  test('un reporte que pasa a resuelto con la app abierta trae la fecha '
+      'de resolución que guardó el repositorio', () async {
+    final repositorio = RepositorioFalso(
+      reportes: [reporteDePrueba(id: 'a', fechaAlta: DateTime(2026, 10, 1))],
+      estadosASeguir: const [EstadoReporte.resuelto],
+    );
+    final vm = ReportesViewModel(repositorio: repositorio);
+
+    await vm.cargar();
+    // El seguimiento es un Stream: le damos tiempo al bucle de eventos.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    final reporte = vm.reportes.single;
+    expect(reporte.estado, EstadoReporte.resuelto);
+    expect(reporte.fechaResolucion, repositorio.fechaAlResolver);
+    expect(reporte.diasHastaResolver, 10);
+  });
+
   test('borrar todo deja la lista vacía', () async {
     final vm = ReportesViewModel(repositorio: RepositorioFalso());
     await vm.cargar();

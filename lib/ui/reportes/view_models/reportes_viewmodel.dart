@@ -381,13 +381,29 @@ class ReportesViewModel extends ChangeNotifier {
         );
   }
 
-  void _alCambiarEstado(String id, EstadoReporte estado) {
-    final int i = _reportes.indexWhere((reporte) => reporte.id == id);
+  Future<void> _alCambiarEstado(String id, EstadoReporte estado) async {
+    int i = _reportes.indexWhere((reporte) => reporte.id == id);
     if (i == -1) return; // lo borraron mientras lo seguíamos
+
+    // Al pasar a resuelto el repositorio guarda la fecha de resolución
+    // antes de emitir el estado. Copiar solo el estado dejaba la lista sin
+    // esa fecha hasta la próxima carga: las métricas y el detalle la usan.
+    DateTime? fechaResolucion;
+    if (estado == EstadoReporte.resuelto &&
+        _reportes[i].fechaResolucion == null) {
+      fechaResolucion = await _fechaDeResolucion(id);
+      if (_descartado) return;
+      // Mientras se esperaba, la lista pudo cambiar.
+      i = _reportes.indexWhere((reporte) => reporte.id == id);
+      if (i == -1) return;
+    }
 
     // La lista que entrega el repositorio no se puede modificar, así que
     // armamos una nueva con el reporte cambiado.
-    final Reporte actualizado = _reportes[i].copiarCon(estado: estado);
+    final Reporte actualizado = _reportes[i].copiarCon(
+      estado: estado,
+      fechaResolucion: fechaResolucion,
+    );
     _reportes = [..._reportes]..[i] = actualizado;
     _avisar();
 
@@ -401,6 +417,21 @@ class ReportesViewModel extends ChangeNotifier {
     // unawaited: el callback de listen no puede esperar y el aviso no debe
     // frenar la pantalla.
     unawaited(_avisarSiCorresponde(actualizado));
+  }
+
+  /// La fecha de resolución que el repositorio tiene de [id]. Se la pedimos
+  /// a él y no al reloj: una segunda fecha calculada acá sería otra copia.
+  /// Si no se puede leer devuelve `null`, y la próxima carga la trae.
+  Future<DateTime?> _fechaDeResolucion(String id) async {
+    try {
+      final List<Reporte> reportes = await _repositorio.obtenerReportes();
+      for (final Reporte reporte in reportes) {
+        if (reporte.id == id) return reporte.fechaResolucion;
+      }
+    } catch (_) {
+      // Sin la fecha el reporte igual pasa a resuelto.
+    }
+    return null;
   }
 
   /// Muestra la notificación, si corresponde mostrarla.
