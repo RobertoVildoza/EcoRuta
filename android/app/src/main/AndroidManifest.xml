@@ -45,6 +45,13 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Canal por el que FCM muestra los push con la app en segundo
+             plano o cerrada. Es el mismo que crea NotificacionesConPlugin
+             (_canalId), para que salgan por el mismo canal que los avisos
+             locales. Si cambia el id allá, cambia acá. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="estado_reportes" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
