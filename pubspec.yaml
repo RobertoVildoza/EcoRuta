@@ -76,6 +76,10 @@ dependencies:
   # dependencias de plataforma.
   cloud_firestore: ^7.2.0
 
+  # Notificaciones push (FCM). Todavía sin uso en lib/: esta etapa solo
+  # verifica que la dependencia no rompa la build.
+  firebase_messaging: ^17.0.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
