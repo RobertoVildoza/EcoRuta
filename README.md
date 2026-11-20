@@ -49,9 +49,12 @@ El repositorio se entrega completo, listo para correr: `lib/`, `test/`,
 `firebase.json`, y las carpetas de plataforma **`android/`** y **`web/`**,
 con los permisos, el Gradle y la configuración de Firebase ya puestos (ver
 más abajo). También son parte de la entrega, no un detalle:
-`CONVENCIONES.md`, **`.claude/`** con las skills del proyecto y
-**`.agents/`** con la skill oficial de Flutter que se conservó (ver
-`.agents/skills/README.md`).
+`CONVENCIONES.md`, **`CLAUDE.md`** (la entrada para quien trabaje con
+Claude Code), **`.claude/`** con las cinco skills del proyecto
+(`skills/`), el hook de formato (`hooks/`), el subagente que busca estado
+duplicado (`agents/`) y la configuración que los conecta
+(`settings.json`), y **`.agents/`** con la skill oficial de Flutter que
+se conservó (ver `.agents/skills/README.md`).
 **`ios/` no está**: nunca se generó ni se probó en iPhone. Si hiciera
 falta, se crea con `flutter create --platforms=ios .` y hay que repetir
 lo de iOS que figura en las secciones siguientes (el `Info.plist` del
@@ -1304,10 +1307,18 @@ las mismas reglas sin la explicación, en la versión operativa —qué se
 puede y qué no—. Salieron de lo que ya estaba escrito en este README; el
 README sigue siendo el lugar donde se cuenta el porqué.
 
-Las aplican cuatro skills en `.claude/skills/`, una por tarea:
+Las aplican cinco skills en `.claude/skills/`, una por tarea:
 `antes-de-entregar` (los tres comandos y el recuento de pruebas),
-`criterio-de-comentarios`, `escribir-una-prueba` y `revision-de-capas`
-(la arquitectura, que se verifica con búsquedas).
+`cambiar-reglas-de-firestore`, `criterio-de-comentarios`,
+`escribir-una-prueba` y `revision-de-capas` (la arquitectura, que se
+verifica con búsquedas).
+
+Dos piezas más en `.claude/`, que no son skills: un **hook** en Dart
+(`hooks/formatear_dart.dart`) que corre `dart format` sobre cada `.dart`
+que Claude edita, y un **subagente** de solo lectura
+(`agents/buscador-de-estado-duplicado.md`) que recorre `lib/` buscando
+datos que viven en dos lugares y solo reporta (ver §8, "Estado
+duplicado").
 
 Además se probaron las skills oficiales del equipo de Flutter
 (`flutter/agent-plugins`): se instalaron las 25 y se revisaron una por
