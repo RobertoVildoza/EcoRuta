@@ -53,8 +53,9 @@ más abajo). También son parte de la entrega, no un detalle:
 Claude Code), **`.claude/`** con las cinco skills del proyecto
 (`skills/`), el hook de formato (`hooks/`), el subagente que busca estado
 duplicado (`agents/`) y la configuración que los conecta
-(`settings.json`), y **`.agents/`** con la skill oficial de Flutter que
-se conservó (ver `.agents/skills/README.md`).
+(`settings.json`), y **`.agents/`** con la skill oficial de Flutter de pruebas de
+widget, que está **como referencia y no se activa**: Claude Code solo lee
+`.claude/skills/` (ver `.agents/skills/README.md`).
 **`ios/` no está**: nunca se generó ni se probó en iPhone. Si hiciera
 falta, se crea con `flutter create --platforms=ios .` y hay que repetir
 lo de iOS que figura en las secciones siguientes (el `Info.plist` del
@@ -1368,7 +1369,12 @@ Además se probaron las skills oficiales del equipo de Flutter
 (`flutter/agent-plugins`): se instalaron las 25 y se revisaron una por
 una contra estas convenciones. **Quedó una sola**,
 `flutter-add-widget-test`, en `.agents/skills/`, porque cubre las
-pruebas de widgets, que no teníamos, y no choca con ninguna regla. Las
+pruebas de widgets, que no teníamos, y no choca con ninguna regla. Está
+ahí **como referencia, no como skill activa**: Claude Code solo carga
+skills desde `.claude/skills/`, así que esta nunca se dispara sola. De
+ella salió el criterio de las pruebas de widget, y la que sí se activa es
+`escribir-una-prueba`, que es nuestra y está escrita con nuestras
+convenciones. Las
 demás o contradecían lo nuestro —mandaban `mockito`, `provider`, `dart:io`
 o un pedido HTTP sin `timeout`— o se superponían con una skill propia más
 específica. El detalle, skill por skill, está en `.agents/skills/README.md`.
@@ -1540,10 +1546,13 @@ hay que releerlo.
   se corrigió para decir lo que pasaba, y la tarea pasó a subir los
   pendientes recién en la 6.0 (ver 3.14).
 
-Dos ejemplos más livianos, que no cuento como hallazgos. El pie de
+Tres ejemplos más livianos, que no cuento como hallazgos. El pie de
 Ajustes y la franja del mapa decían "datos de demostración" cuando los
 reportes ya eran reales y estaban en Firestore; ahora dicen "Reportes
 reales, en un proyecto de Firebase de prueba" y "datos de Firestore". Y
+el README presentaba la skill de `.agents/skills/` como si estuviera
+activa, cuando Claude Code solo lee `.claude/skills/`: era un archivo de
+referencia, y ahora el texto lo dice. Y
 el comentario de `agregar` decía "la cola simula que recuperó señal",
 que describía el temporizador de la 2.0, cuando el código ya preguntaba
 por la red antes de enviar; se reescribió. En la 6.0 también se

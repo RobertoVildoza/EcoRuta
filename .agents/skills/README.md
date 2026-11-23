@@ -1,5 +1,13 @@
 # Skills de terceros
 
+## Estado: referencia, no skill activa
+
+Claude Code solo carga skills desde `.claude/skills/`. Lo que está en
+`.agents/skills/` **no se activa nunca solo**: es material de consulta.
+De `flutter-add-widget-test` salió el criterio de las pruebas de widget;
+la skill que sí se activa es `escribir-una-prueba`, que es nuestra y está
+escrita con nuestras convenciones. Para usar esta, hay que leerla a mano.
+
 ## De dónde salieron
 
 De `flutter/agent-plugins`, las skills oficiales del equipo de Flutter,
