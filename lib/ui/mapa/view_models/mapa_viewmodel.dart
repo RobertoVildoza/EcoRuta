@@ -70,6 +70,12 @@ class MapaViewModel extends ChangeNotifier {
 
   // Lo que la vista lee
 
+  /// Si hay algún punto, sin mirar el filtro.
+  ///
+  /// Distinto de `puntosVisibles.isEmpty`: un filtro que no devuelve nada
+  /// es un estado normal, y un mapa sin ningún punto, no.
+  bool get hayPuntos => _puntos.isNotEmpty;
+
   /// Los puntos que corresponden al filtro actual.
   List<Punto> get puntosVisibles {
     return _puntos.where((punto) {

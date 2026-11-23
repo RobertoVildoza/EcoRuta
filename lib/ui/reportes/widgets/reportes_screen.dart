@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../domain/models/reporte.dart';
 import '../../core/dialogos.dart';
 import '../../core/estado_carga.dart';
+import '../../core/estado_vacio.dart';
 import '../../core/medidas.dart';
 import '../../core/tema.dart';
 import '../../detalle/widgets/detalle_screen.dart';
@@ -167,25 +168,12 @@ class _SinReportes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: Padding(
-        padding: EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.assignment_outlined, size: 56, color: gris),
-            SizedBox(height: 16),
-            Text('Todavía no reportaste nada', style: estiloTitulo),
-            SizedBox(height: 8),
-            Text(
-              'Cuando veas un semáforo roto o un pozo, avisanos desde el '
-              'botón Reportar del mapa.',
-              style: estiloSecundario,
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
+    return const EstadoVacio(
+      icono: Icons.assignment_outlined,
+      titulo: 'Todavía no reportaste nada',
+      texto:
+          'Cuando veas un semáforo roto o un pozo, avisanos desde el '
+          'botón Reportar del mapa.',
     );
   }
 }

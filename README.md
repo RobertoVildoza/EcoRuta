@@ -38,7 +38,7 @@ seguimiento de cada uno llega en vivo desde ahí, y un reporte cargado sin
 red queda de verdad pendiente de envío. La tarea en segundo plano ya no
 solo deja una marca: sube los pendientes con la app cerrada (3.14).
 
-58 archivos en `lib/`, 32 de pruebas, 297 pruebas en verde.
+59 archivos en `lib/`, 33 de pruebas, 300 pruebas en verde.
 
 ---
 
@@ -227,6 +227,7 @@ lib/
 │       └── subida_de_pendientes.dart  sube los pendientes de la base (la usa la tarea de fondo)
 └── ui/
     ├── core/                     tema, medidas, formato, diálogos
+    │   ├── estado_vacio.dart     el aviso de "no hay nada" (lo usan el mapa y Mis reportes)
     │   ├── mendoza.dart          dónde centrar el mapa y cuánto acercarlo
     │   └── foto_no_disponible.dart  lo que se dibuja si la foto no se puede leer
     ├── mapa/widgets/
@@ -1203,13 +1204,14 @@ test/geocodificacion_test.dart          Nominatim y la calle en el formulario
 test/reportes_screen_test.dart          la lista, ya con pantalla
 test/detalle_screen_test.dart           el detalle sigue al ViewModel
 test/nuevo_reporte_screen_test.dart     el diálogo de privacidad del formulario
+test/mapa_screen_test.dart              el mapa con puntos, sin puntos y con el filtro vacío
 test/push_test.dart                     la suscripción al topic y el interruptor
 test/push_mensajes_test.dart            reconciliar, mostrar y enrutar el toque
 test/ajustes_screen_test.dart           la marca de la tarea en Ajustes
 test/aviso_abre_detalle_test.dart       tocar un aviso abre el detalle
 ```
 
-**297 pruebas en 32 archivos**, todas en verde.
+**300 pruebas en 33 archivos**, todas en verde.
 
 Casi todas corren **sin red, sin emulador, sin esperas reales y sin
 levantar pantalla**, y eso no es casualidad: cada pieza recibe sus
@@ -1443,13 +1445,14 @@ comportamiento sea el correcto, solo que no cambió. Las tres últimas
 aparecieron usando la app en el teléfono, y las tres tienen ahora una
 prueba que las fija.
 
-### De cinco a diecinueve
+### De cinco a veinte
 
-La lista siguió creciendo: a las cinco de arriba se sumaron catorce, y son
-diecinueve (los dos errores de la bienvenida son de la 2.0 y no entran en
-la cuenta). De los catorce, ocho son anteriores a la 6.0, cinco
-aparecieron con el backend y uno salió de una revisión hecha con un
-subagente, después de la 6.0 (el quinto caso de estado duplicado, abajo). Los textos y comentarios viejos que se
+La lista siguió creciendo: a las cinco de arriba se sumaron quince, y son
+veinte (los dos errores de la bienvenida son de la 2.0 y no entran en
+la cuenta). De los quince, ocho son anteriores a la 6.0, cinco
+aparecieron con el backend, uno salió de una revisión hecha con un
+subagente, después de la 6.0 (el quinto caso de estado duplicado, abajo),
+y uno apareció después, al ver el mapa vacío con el backend real. Los textos y comentarios viejos que se
 corrigieron en la 6.0 no están numerados: son más livianos y sumarlos
 inflaría la lista. Se mencionan abajo como ejemplos. El número
 importa menos que lo que muestra, porque los hallazgos **se repiten en
@@ -1572,7 +1575,7 @@ leerse como "decía una cosa y hacía otra" (la franja decía "sin
 conexión" y el estado seguía cambiando); lo dejé entre los otros porque
 la causa era un servicio simulado, no un texto viejo.
 
-**Los otros diez, que no son de ninguna de las tres formas.** Tres están
+**Los otros once, que no son de ninguna de las tres formas.** Tres están
 en la lista de la 4.0: las cuatro pruebas que pasaban por el motivo
 equivocado, los reportes del vecino que desaparecían al actualizar y la
 coordenada que no se veía. Los demás:
@@ -1627,6 +1630,28 @@ coordenada que no se veía. Los demás:
   `get('estado', null)` de los dos lados, el documento guardado y el
   resultante, porque con `merge` el resultante tampoco trae el campo.
   Ver 3.20.
+- **La colección `puntos` nunca existió en Firestore y el mapa estaba
+  vacío sin que nada lo avisara.** `obtenerPuntos` pide a Firestore, que
+  devuelve una lista vacía sin error cuando la colección no existe, y el
+  repositorio la guarda tal cual: `guardarTodos([])` borra la tabla local
+  (`reporte_repository_remoto.dart`, `_pedirPuntosAlServicio`). Eso es
+  correcto, porque si el municipio levanta todos los cortes la app tiene
+  que mostrar ninguno. Lo que falla es que un mapa vacío sano y un mapa
+  roto se ven igual. Y mientras la base local tenía puntos de la época
+  del simulado, `obtenerPuntos` los devolvía sin preguntarle al servidor,
+  así que el mapa parecía sano hasta el primer Actualizar. La causa de
+  fondo: el servicio simulado siempre tuvo datos y Firestore empezó
+  vacío, así que ningún doble devolvió nunca una lista vacía y ese camino
+  no se probó nunca. Está emparentado con "ninguna prueba abría esa
+  pantalla": también es un camino que ninguna prueba recorría, y
+  además `MapaScreen` no tiene ninguna prueba de widget. Arreglado: con
+  la lista vacía el mapa muestra un `EstadoVacio` ("No hay cortes, obras
+  ni reportes informados"), el mismo widget que usa "Mis reportes". Se
+  muestra solo cuando no hay ningún punto (`hayPuntos`), no cuando el
+  filtro no devuelve nada, que es un estado normal. La pantalla del mapa
+  no tenía ninguna prueba de widget hasta ahora: `mapa_screen_test.dart`
+  cubre el vacío con el servidor devolviendo `[]` (contra el repositorio
+  real, no contra un doble), el mapa con puntos y el filtro vacío.
 
 **Cómo se encontró cada uno.** Los de la primera lista, y la mayoría de
 los nuevos, aparecieron **usando la app en el teléfono**. Cinco salieron

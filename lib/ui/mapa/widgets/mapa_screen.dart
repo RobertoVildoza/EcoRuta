@@ -10,6 +10,7 @@ import '../../../domain/models/punto.dart';
 import '../../../domain/models/reporte.dart';
 import '../../core/dialogos.dart';
 import '../../core/estado_carga.dart';
+import '../../core/estado_vacio.dart';
 import '../../core/tema.dart';
 import '../../nuevo_reporte/widgets/nuevo_reporte_screen.dart';
 import '../../reportes/view_models/reportes_viewmodel.dart';
@@ -216,10 +217,21 @@ class MapaScreen extends StatelessWidget {
           child: _Antiguedad(viewModel: viewModel),
         ),
         Expanded(
-          child: MapaReal(
-            puntos: viewModel.puntosVisibles,
-            onTapPunto: (punto) => _verPunto(context, punto),
-          ),
+          // Sin NINGÚN punto, no con el filtro vacío: un filtro que no
+          // devuelve nada es normal y los chips ya lo explican. Un mapa
+          // sin puntos y uno roto se ven igual si no se dice nada.
+          child: viewModel.hayPuntos
+              ? MapaReal(
+                  puntos: viewModel.puntosVisibles,
+                  onTapPunto: (punto) => _verPunto(context, punto),
+                )
+              : const EstadoVacio(
+                  icono: Icons.map_outlined,
+                  titulo: 'No hay cortes, obras ni reportes informados',
+                  texto:
+                      'Cuando el municipio informe un corte o una obra, o '
+                      'cuando vos cargues un reporte, lo vas a ver acá.',
+                ),
         ),
       ],
     );
