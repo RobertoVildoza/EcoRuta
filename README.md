@@ -939,7 +939,8 @@ y otra en `tarea_de_fondo.dart`.
   `estado`, `numero` y `fecha_resolucion`, que son del municipio.
 - `puntos`: los del mapa. Cada documento trae `tipo`, `titulo`,
   `detalle`, `latitud`, `longitud` y `programado`. La app los **lee** y
-  nunca los escribe: cargué la colección yo, a mano, en la consola.
+  nunca los escribe: la colección la carga el municipio. Los datos de hoy
+  los cargué a mano en la consola de Firestore, para la demostración.
 
 **El id del documento es el id del reporte.** No lo genera Firestore. Así
 el vecino y el municipio hablan del mismo documento, y reenviar un
