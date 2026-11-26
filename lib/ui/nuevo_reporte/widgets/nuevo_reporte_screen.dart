@@ -348,6 +348,7 @@ class _NuevoReporteScreenState extends State<NuevoReporteScreen> {
                     // Igual que con la ubicación: el ViewModel avisa al
                     // empezar y al terminar, no hay nada que esperar acá.
                     onSacarFoto: () => unawaited(_sacarFoto()),
+                    onQuitar: _viewModel.olvidarFoto,
                   ),
                   const SizedBox(height: 16),
                   TextField(
@@ -449,10 +450,15 @@ class _AvisoEmergencia extends StatelessWidget {
 /// tomada (vista previa y opción de sacarla de nuevo), o sin ella. Si
 /// falla, el mensaje sale del ViewModel y se suma al estado que haya.
 class _BloqueDeFoto extends StatelessWidget {
-  const _BloqueDeFoto({required this.viewModel, required this.onSacarFoto});
+  const _BloqueDeFoto({
+    required this.viewModel,
+    required this.onSacarFoto,
+    required this.onQuitar,
+  });
 
   final NuevoReporteViewModel viewModel;
   final VoidCallback onSacarFoto;
+  final VoidCallback onQuitar;
 
   @override
   Widget build(BuildContext context) {
@@ -484,24 +490,39 @@ class _BloqueDeFoto extends StatelessWidget {
           ),
           const SizedBox(height: 6),
         ],
-        OutlinedButton.icon(
-          // Deshabilitado mientras espera: abrir la cámara dos veces no
-          // la apura.
-          onPressed: sacando ? null : onSacarFoto,
-          icon: sacando
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.photo_camera_outlined),
-          label: Text(
-            sacando
-                ? 'Esperando la foto…'
-                : viewModel.hayFoto
-                ? 'Sacar otra foto'
-                : 'Sacar una foto (opcional)',
-          ),
+        // Wrap y no Row: en una pantalla angosta o con la letra grande,
+        // los dos botones no entran en una línea.
+        Wrap(
+          spacing: 8,
+          children: [
+            OutlinedButton.icon(
+              // Deshabilitado mientras espera: abrir la cámara dos veces no
+              // la apura.
+              onPressed: sacando ? null : onSacarFoto,
+              icon: sacando
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.photo_camera_outlined),
+              label: Text(
+                sacando
+                    ? 'Esperando la foto…'
+                    : viewModel.hayFoto
+                    ? 'Sacar otra foto'
+                    : 'Sacar una foto (opcional)',
+              ),
+            ),
+            if (viewModel.hayFoto)
+              OutlinedButton.icon(
+                // Deshabilitado mientras espera: la foto que está por
+                // llegar volvería a aparecer.
+                onPressed: sacando ? null : onQuitar,
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Quitar foto'),
+              ),
+          ],
         ),
         if (viewModel.mensajeDeFoto != null) ...[
           const SizedBox(height: 6),

@@ -351,6 +351,13 @@ class NuevoReporteViewModel extends ChangeNotifier {
     return resultado;
   }
 
+  /// Tira la foto tomada: el reporte sale sin ninguna.
+  void olvidarFoto() {
+    _foto = null;
+    _mensajeDeFoto = null;
+    _avisar();
+  }
+
   // El borrador
 
   /// Lee lo que el vecino había dejado escrito la última vez.

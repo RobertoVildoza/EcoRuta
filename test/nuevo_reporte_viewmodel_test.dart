@@ -135,6 +135,34 @@ void main() {
     });
   });
 
+  group('quitar la foto', () {
+    test('queda sin foto y el reporte se puede enviar igual', () async {
+      final vm = NuevoReporteViewModel(
+        ubicacion: UbicacionFalsa(),
+        camara: CamaraFalsa(),
+        geocodificacion: GeocodificacionFalsa(),
+      );
+      vm.elegirTipo('Pozo o bache');
+      await vm.habilitarCamara();
+      await vm.sacarFoto();
+      // Sin esto la prueba pasaría aunque nunca hubiera habido foto.
+      expect(vm.hayFoto, isTrue);
+      var avisos = 0;
+      vm.addListener(() => avisos++);
+
+      vm.olvidarFoto();
+
+      expect(avisos, 1);
+      expect(vm.foto, isNull);
+      expect(vm.hayFoto, isFalse);
+      expect(vm.validar('Mitre 100'), isNull);
+      expect(
+        vm.crearReporte(direccion: 'Mitre 100', comentario: '').foto,
+        isNull,
+      );
+    });
+  });
+
   group('crearReporte', () {
     test('nace pendiente, sin número y sin zona', () {
       final vm = NuevoReporteViewModel(

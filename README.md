@@ -38,7 +38,7 @@ seguimiento de cada uno llega en vivo desde ahí, y un reporte cargado sin
 red queda de verdad pendiente de envío. La tarea en segundo plano ya no
 solo deja una marca: sube los pendientes con la app cerrada (3.14).
 
-59 archivos en `lib/`, 33 de pruebas, 300 pruebas en verde.
+59 archivos en `lib/`, 33 de pruebas, 301 pruebas en verde.
 
 ---
 
@@ -1212,7 +1212,7 @@ test/ajustes_screen_test.dart           la marca de la tarea en Ajustes
 test/aviso_abre_detalle_test.dart       tocar un aviso abre el detalle
 ```
 
-**300 pruebas en 33 archivos**, todas en verde.
+**301 pruebas en 33 archivos**, todas en verde.
 
 Casi todas corren **sin red, sin emulador, sin esperas reales y sin
 levantar pantalla**, y eso no es casualidad: cada pieza recibe sus
